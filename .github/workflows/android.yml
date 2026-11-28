@@ -2,6 +2,8 @@ name: Build Android APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -25,3 +27,13 @@ jobs:
         with:
           name: SplitBill-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk SplitBill.apk
+      - name: Publish to Releases (direct phone download)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: SplitBill build ${{ github.run_number }}
+          make_latest: true
+          files: SplitBill.apk
