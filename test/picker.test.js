@@ -8,6 +8,7 @@ const B = 'http://127.0.0.1:8799';
   await p.click('[data-act=member] >> text=刘率'); await p.click('.modal [data-m=me]');
   await p.click('[data-act=newExp]');
   await p.click('[data-act=pasteReceipt]'); await p.fill('#rt', 'Burger 15.00\nSalad 12.00\nFries 6.00\nTotal 36.30'); await p.click('.modal [data-m=yes]');
+  await p.click('[data-act=itemView][data-v=person]');
   // person-first: Amy -> Salad + Fries ; Bob -> Burger + Fries
   await p.click('[data-act=pickFor] >> text=Amy'); await p.locator('.modal #pk input').nth(1).check(); await p.locator('.modal #pk input').nth(2).check(); await p.click('.modal [data-m=yes]');
   await p.click('[data-act=pickFor] >> text=Bob'); await p.locator('.modal #pk input').nth(0).check(); await p.locator('.modal #pk input').nth(2).check();

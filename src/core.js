@@ -151,50 +151,119 @@
   const PRICE_RE = /(-?)\s*[$¥￥€£]?\s*(\d{1,6}(?:[.,]\d{1,2}))\s*[A-Za-z]{0,2}\s*$/;
   const INT_PRICE_RE = /(-?)\s*[$¥￥€£]\s*(\d{1,6})\s*$|\s(\d{1,5})\s*(元|块)?\s*$/;
 
+  // Money token anchored at the right side of a line. Tolerates OCR noise like "$63 98", "$38 .99", "- $18.82".
+  const MONEY_G = /(-\s*)?([$¥￥€£])\s*(\d{1,6})(?:\s*[.,·]\s*|\s+)(\d{2})(?!\d)|(-\s*)?([$¥￥€£])\s*(\d{1,6})(?![\d.,])/g;
+  const QTY_HEAD = /^\s*([1-9]\d?|[|lI!])\s+(?=[A-Za-z一-龥(（"'])/;
+
+  function findMoney(line, dollarMode) {
+    let m, last = null;
+    MONEY_G.lastIndex = 0;
+    while ((m = MONEY_G.exec(line))) {
+      if (m[3] !== undefined) last = { index: m.index, end: MONEY_G.lastIndex, neg: !!m[1], cents: parseInt(m[3], 10) * 100 + parseInt(m[4], 10) };
+      else last = { index: m.index, end: MONEY_G.lastIndex, neg: !!m[5], cents: parseInt(m[7], 10) * 100 };
+    }
+    if (last) {
+      // anything after the price must be junk (OCR noise), not more words
+      const tail = line.slice(last.end);
+      if (!/[A-Za-z一-龥]{3,}/.test(tail)) return { head: line.slice(0, last.index), cents: last.cents * (last.neg ? -1 : 1) };
+    }
+    if (dollarMode) {
+      const d = line.match(/(-?)\s*(\d{1,6}[.,]\d{2})\s*\W{0,4}$/);
+      if (d && /[A-Za-z]{2,}/.test(line.slice(0, d.index))) return { head: line.slice(0, d.index), cents: Math.round(parseFloat(d[2].replace(',', '.')) * 100) * (d[1] ? -1 : 1) };
+      return null;
+    }
+    const pm = line.match(PRICE_RE);
+    if (pm) return { head: line.slice(0, pm.index), cents: Math.round(parseFloat(pm[2].replace(',', '.')) * 100) * (pm[1] || /^\s*-/.test(line.slice(pm.index)) ? -1 : 1) };
+    const mi = line.match(INT_PRICE_RE);
+    if (mi && /[一-龥a-zA-Z]{2,}/.test(line.slice(0, mi.index))) return { head: line.slice(0, mi.index), cents: parseFloat(mi[2] || mi[3]) * 100 * (mi[1] ? -1 : 1) };
+    return null;
+  }
+  const cleanText = (t) => String(t).split(/\s{4,}/)[0].replace(/[™®”“"‘’]+/g, (c) => (c === '’' || c === '‘' ? "'" : '')).replace(/[\s|\\_=~^*—–\-:;,.]+$/, '').replace(/^[\s|\\_=~^*—–\-:;,.]+/, '').replace(/\s+/g, ' ').trim();
+
+  // Rules (per receipt layout):
+  //  - a line whose right side has a price is a priced line; the text on the same line (left) is the item name
+  //  - a leading number on that line is the quantity
+  //  - lines without price under an item are its details/modifiers
+  //  - a "qty + name" line with no price followed by a line with price = multi-line name
+  //  - on receipts that use quantities, a priced line WITHOUT quantity right under an item is an add-on of that item
+  //  - after a blank gap / subtotal / negative adjustment, lines are not items: they are discounts, fees, tax, tip, totals
+  //    which get distributed proportionally to item prices
   function parseReceiptText(text) {
-    const lines = String(text || '').split(/\r?\n/).map((l) => l.replace(/[|•·]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const rawLines = String(text || '').split(/\r?\n/).map((l) => l.replace(/[•·]+/g, ' ').replace(/\t/g, '    ').replace(/\s+$/, ''));
+    const probes = rawLines.map((l) => ({ l, dm: (l.match(/[$]\s*\d/) || []).length }));
+    const pricedDollar = probes.filter((x) => x.dm).length;
+    const dollarMode = pricedDollar >= 3;
+    const priced = rawLines.map((l) => (l.trim() ? findMoney(l, dollarMode) : null));
+    const qtyMode = priced.filter((p, i) => p && QTY_HEAD.test(rawLines[i])).length >= 2;
+
     const items = [];
-    const found = { subtotal: null, total: null, tax: 0, tip: 0, discount: 0 };
+    const found = { subtotal: null, preDiscount: null, total: null, tax: 0, tip: 0, discount: 0, fees: 0 };
     const totals = [];
-    for (let raw of lines) {
-      let m = raw.match(PRICE_RE), price = null, neg = false, head = raw;
-      if (m) { price = parseFloat(m[2].replace(',', '.')); neg = !!m[1] || /^\s*-/.test(raw.slice(m.index)); head = raw.slice(0, m.index); }
-      else {
-        const mi = raw.match(INT_PRICE_RE);
-        if (mi && /[一-龥a-zA-Z]{2,}/.test(raw.slice(0, mi.index))) { price = parseFloat(mi[2] || mi[3]); neg = !!mi[1]; head = raw.slice(0, mi.index); }
-      }
-      if (price === null || !isFinite(price)) continue;
-      const cents = Math.round(price * 100) * (neg ? -1 : 1);
+    let cur = null, pending = null, closed = false, gap = false;
+    const qtyOf = (h) => { const m = h.match(QTY_HEAD); if (!m) return null; return { qty: /\d/.test(m[1]) ? parseInt(m[1], 10) : 1, rest: h.slice(m[0].length) }; };
+    const pushItem = (name, cents, qty, detail) => {
+      name = cleanText(name).replace(/@\s*[$¥]?\d+([.,]\d+)?/, '').trim();
+      // CN style "牛肉面 1 25.00": trailing integer is quantity
+      const tq = name.match(/\s+[xX×*]?(\d{1,2})$/);
+      if (tq && /[一-龥a-zA-Z]/.test(name.slice(0, tq.index))) { if (!qty) qty = parseInt(tq[1], 10); name = name.slice(0, tq.index).trim(); }
+      name = name.replace(/\s+\d+(\.\d+)?$/, '').replace(/^\s*\d{1,2}\s*[xX×*]\s*/, '').replace(/^[\-*#.\s]+/, '').replace(/[$¥￥€£:：]+$/, '').trim();
+      if (!name || !/[一-龥a-zA-Z]/.test(name)) return null;
+      if (name.length > 80) name = name.slice(0, 80);
+      cur = { name, price: cents, qty: qty || 1, detail: detail || [] };
+      items.push(cur);
+      return cur;
+    };
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const raw = rawLines[i];
+      if (!raw.trim()) { if (items.length) gap = true; continue; }
+      const p = priced[i];
+      const head = p ? p.head : raw;
       const low = head.toLowerCase();
-      if (KW.subtotal.test(low)) { found.subtotal = cents; continue; }
-      if (KW.tax.test(low) && !KW.total.test(low)) { found.tax += cents; continue; }
-      if (KW.tip.test(low) && !KW.total.test(low)) { found.tip += cents; continue; }
-      if (KW.total.test(low)) { totals.push(cents); continue; }
-      if (KW.discount.test(low)) { found.discount -= Math.abs(cents); continue; }
-      if (KW.ignore.test(low)) continue;
-      // item: strip qty / unit price columns, e.g. "宫保鸡丁 1 38.00" or "2 x Burger 12.00" or "Coke 2 @3.50"
-      let name = head.replace(/\s+\d+(\.\d+)?\s*$/, '').replace(/\s+\d+(\.\d+)?\s*$/, '')
-        .replace(/@\s*[$¥]?\d+([.,]\d+)?/, '').replace(/^\s*\d{1,2}\s*[xX×*]?\s+/, '').replace(/^[\-*#\d.\s]+(?=[^\d])/, '')
-        .replace(/[$¥￥€£:：]+$/, '').trim();
-      if (!name || !/[一-龥a-zA-Z]/.test(name)) continue;
-      if (name.length > 40) name = name.slice(0, 40);
-      if (cents < 0) { found.discount += cents; continue; }
-      items.push({ name, price: cents });
+      if (p) {
+        const cents = p.cents;
+        if (/pre[\s-]*discount|before\s*discount|折前|原价合计/i.test(low)) { found.preDiscount = Math.abs(cents); closed = true; continue; }
+        if (KW.subtotal.test(low)) { found.subtotal = cents; closed = true; continue; }
+        if (KW.tax.test(low) && !KW.total.test(low)) { found.tax += cents; closed = true; continue; }
+        if (KW.tip.test(low) && !KW.total.test(low)) { found.tip += cents; closed = true; continue; }
+        if (KW.total.test(low)) {
+          if (/discount|优惠|折扣/i.test(low)) { closed = true; continue; } // "Discount Total" repeats the discount lines
+          totals.push(cents); closed = true; continue;
+        }
+        if (closed) continue;
+        if (cents < 0 || KW.discount.test(low)) { found.discount -= Math.abs(cents); if (cents < 0 && !QTY_HEAD.test(raw)) gap = true; cur = null; pending = null; continue; }
+        const q = qtyOf(head);
+        if (pending && !q) { pushItem(pending.parts.concat(head).join(' '), cents, pending.qty); pending = null; gap = false; continue; }
+        pending = null;
+        if (qtyMode && !q) {
+          if (gap) { if (!KW.ignore.test(low)) found.fees += cents; continue; }                // after a gap: fee, not an item
+          if (cur) { if (cents) { cur.price += cents; cur.detail.push('+ ' + cleanText(head) + ' ' + (cents / 100).toFixed(2)); } continue; } // add-on
+        }
+        if (!q && KW.ignore.test(low)) continue;
+        pushItem(q ? q.rest : head, cents, q ? q.qty : null);
+        gap = false;
+      } else {
+        if (closed) continue;
+        const q = qtyMode ? qtyOf(raw) : null;
+        if (q && /[A-Za-z一-龥]{2,}/.test(q.rest)) { pending = { qty: q.qty, parts: [cleanText(q.rest)] }; cur = null; gap = false; continue; }
+        const t = cleanText(raw);
+        if (!/[A-Za-z一-龥]{2,}/.test(t)) continue;
+        if (pending && pending.parts.length < 3) { pending.parts.push(t); continue; }
+        if (cur && !gap && !KW.ignore.test(t.toLowerCase())) cur.detail.push(t);
+      }
     }
-    const itemSum = items.reduce((a, b) => a + b.price, 0);
-    if (totals.length) {
-      // prefer a total that is >= subtotal/items; if several, take the largest plausible (often "Total" after tip)
-      found.total = Math.max(...totals);
-    }
+    const kept = items.filter((it) => it.price > 0).map((it) => ({ name: it.name, price: it.price, qty: it.qty, detail: it.detail.join(' · ') }));
+    const itemSum = kept.reduce((a, b) => a + b.price, 0);
+    if (totals.length) found.total = Math.max(...totals);
     if (found.total == null) {
-      const base = found.subtotal != null ? found.subtotal : itemSum;
-      found.total = base + found.tax + found.tip + found.discount;
+      const base = found.subtotal != null ? found.subtotal : itemSum + found.discount + found.fees;
+      found.total = base + found.tax + found.tip;
     }
-    // Some receipts list unit price AND line total on the same line; if items exceed subtotal noticeably we keep them but warn
     const warn = [];
-    if (found.subtotal != null && itemSum && Math.abs(itemSum - found.subtotal) > 1) warn.push('识别出的菜品合计(' + fmt(itemSum, '') + ')和小计(' + fmt(found.subtotal, '') + ')对不上，请检查菜品');
-    if (!items.length) warn.push('没有识别出菜品行，可以手动添加');
-    return { items, subtotal: found.subtotal, total: found.total, tax: found.tax, tip: found.tip, discount: found.discount, itemSum, warnings: warn };
+    const ref = found.preDiscount != null ? found.preDiscount : found.subtotal != null && !found.discount ? found.subtotal : null;
+    if (ref != null && itemSum && Math.abs(itemSum - ref) > 1) warn.push('识别出的菜品合计(' + fmt(itemSum, '') + ')和小票上的小计(' + fmt(ref, '') + ')对不上，可能有价格识别错了或漏了一行，请对一下');
+    if (!kept.length) warn.push('没有识别出菜品行，可以手动添加');
+    return { items: kept, subtotal: found.subtotal, preDiscount: found.preDiscount, total: found.total, tax: found.tax, tip: found.tip, discount: found.discount, fees: found.fees, itemSum, warnings: warn };
   }
 
   // ---------- fuzzy match ----------

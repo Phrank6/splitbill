@@ -281,8 +281,18 @@ public class MainActivity extends Activity {
             if (target == null) { target = new ArrayList<>(); rows.add(target); }
             target.add(l);
         }
+        // median line height, used to detect big vertical gaps (end of the item list on most receipts)
+        List<Integer> hs = new ArrayList<>();
+        for (Text.Line l : lines) hs.add(l.getBoundingBox().height());
+        Collections.sort(hs);
+        int medH = hs.isEmpty() ? 20 : Math.max(1, hs.get(hs.size() / 2));
         StringBuilder sb = new StringBuilder();
+        int prevBottom = Integer.MIN_VALUE;
         for (List<Text.Line> row : rows) {
+            int top = Integer.MAX_VALUE, bottom = Integer.MIN_VALUE;
+            for (Text.Line l : row) { top = Math.min(top, l.getBoundingBox().top); bottom = Math.max(bottom, l.getBoundingBox().bottom); }
+            if (prevBottom != Integer.MIN_VALUE && top - prevBottom > medH * 1.6) sb.append('\n');
+            prevBottom = bottom;
             Collections.sort(row, (a, b) -> Integer.compare(a.getBoundingBox().left, b.getBoundingBox().left));
             for (int i = 0; i < row.size(); i++) { if (i > 0) sb.append(' '); sb.append(row.get(i).getText()); }
             sb.append('\n');

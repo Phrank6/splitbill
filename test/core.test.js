@@ -147,3 +147,20 @@ t('shared with trailing amount', () => {
   assert.deepStrictEqual(r.newItems.map((x) => [x.name, x.price, x.people.join()]), [['薯条', 600, '*'], ['汉堡', 1500, '小王']]);
 });
 console.log(pass + ' passed (incl. late tests)');
+t('real KBBQ receipt (tesseract output with noise)', () => {
+  const r = C.parseReceiptText(require('fs').readFileSync(__dirname + '/receipt_kbbq_tesseract.txt', 'utf8'));
+  assert.deepStrictEqual(r.items.map((i) => [i.qty, i.price]), [[1, 3998], [1, 1999], [2, 6398], [1, 3899], [1, 3899], [1, 2798], [1, 850]]);
+  assert.strictEqual(r.items[3].name, 'Topped with Seasoned Prime Boneless Short Ribs Pot Rice');
+  assert.strictEqual(r.items[5].name, "Pot Rice Topped with Salted Pollack Roe(t' order)");
+  assert.strictEqual(r.items[6].name, 'Mango Matcha Duo');
+  assert.ok(r.items[0].detail.includes('Multi Grain Pot Rice'));
+  assert.strictEqual(r.itemSum, 23841); assert.strictEqual(r.total, 26611);
+  const shares = C.allocate(r.total, r.items.map((i) => i.price));
+  assert.strictEqual(shares.reduce((a, b) => a + b), 26611);
+});
+t('clean ML Kit-style receipt with gap and fee after gap', () => {
+  const r = C.parseReceiptText('1 Burger $15.00\nNo onion\n2 Fries $8.00\n1 Coke $3.00\n\nService Charge $2.60\nKitchen Appreciation $1.30\nSubtotal $29.90\nTax $2.70\nTotal $32.60');
+  assert.deepStrictEqual(r.items.map((i) => [i.name, i.qty, i.price, i.detail]), [['Burger', 1, 1500, 'No onion'], ['Fries', 2, 800, ''], ['Coke', 1, 300, '']]);
+  assert.strictEqual(r.total, 3260);
+});
+console.log(pass + ' passed (final)');

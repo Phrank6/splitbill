@@ -48,7 +48,7 @@ const str = (v, max) => String(v == null ? '' : v).slice(0, max);
 const int = (v, min, max) => { const n = Math.round(Number(v)); return isFinite(n) ? Math.min(max, Math.max(min, n)) : 0; };
 function cleanBill(b) {
   b = b || {};
-  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 200).map((it) => ({ id: str(it.id, 24) || token().slice(0, 8), name: str(it.name, 60), price: int(it.price, -10000000, 100000000) }));
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 200).map((it) => ({ id: str(it.id, 24) || token().slice(0, 8), name: str(it.name, 100), price: int(it.price, -10000000, 100000000), qty: int(it.qty, 1, 99) || 1, detail: str(it.detail, 240) }));
   return {
     title: str(b.title, 80),
     payerName: str(b.payerName, 40),

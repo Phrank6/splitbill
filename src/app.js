@@ -23,7 +23,7 @@
   let view = { name: 'home' };
   let draft = null; // expense being edited
   let parsed = null; // last NL parse result
-  const ui = { itemView: 'person' };
+  const ui = { itemView: 'item', painter: null };
   const stack = [];
   function go(v, push = true) { if (push) stack.push(view); view = v; render(); window.scrollTo(0, 0); }
   function back() {
@@ -159,8 +159,8 @@
     </div>
 
     <div class="card" id="itemsCard"><div class="row nw"><h3 class="grow" style="margin:0">谁吃了什么 ${e.mode === 'even' ? '<span class="pill">平分模式下只做记录</span>' : ''}</h3><button class="sm" data-act="addItem">＋ 菜品</button></div>
-      <div class="seg" style="margin:10px 0 4px"><button data-act="itemView" data-v="person" class="${ui.itemView === 'person' ? 'on' : ''}">按人勾选</button><button data-act="itemView" data-v="item" class="${ui.itemView === 'item' ? 'on' : ''}">按菜品</button></div>
-      <div id="items">${!e.items.length ? '<div class="mute" style="padding-top:8px">没有菜品。拍小票、语音描述，或点“＋ 菜品”手动添加。平分的话可以不填菜品，直接填总金额。</div>' : ui.itemView === 'person' ? personRows(t, e) : e.items.map((it, i) => itemRow(t, it, i)).join('')}</div>
+      <div class="seg" style="margin:10px 0 4px"><button data-act="itemView" data-v="item" class="${ui.itemView === 'item' ? 'on' : ''}">按菜品</button><button data-act="itemView" data-v="person" class="${ui.itemView === 'person' ? 'on' : ''}">按人勾选</button></div>
+      <div id="items">${!e.items.length ? '<div class="mute" style="padding-top:8px">没有菜品。拍小票、语音描述，或点“＋ 菜品”手动添加。平分的话可以不填菜品，直接填总金额。</div>' : ui.itemView === 'person' ? personRows(t, e) : peopleBar(t, e) + e.items.map((it, i) => itemRow(t, it, i)).join('')}</div>
     </div>
 
     <div class="card"><h3>金额</h3>
@@ -190,7 +190,7 @@
   function pickerModal(title, opts, onDone, extraHtml) {
     const sel = new Set(opts.filter((o) => o.checked).map((o) => o.id));
     const m = modal(`<h2>${esc(title)}</h2>${extraHtml || ''}<div class="row" style="margin-bottom:6px"><button class="sm" data-m="all">全选</button><button class="sm" data-m="none">清空</button></div>
-      <div id="pk">${opts.map((o) => `<label class="listrow" style="cursor:pointer"><input type="checkbox" style="width:22px;height:22px;flex:none" value="${esc(o.id)}" ${o.checked ? 'checked' : ''}><div class="grow"><b>${esc(o.name || '未命名')}</b>${o.others && o.others.length ? `<div class="mute">${esc(o.others.join('、'))} 也选了</div>` : ''}</div><span class="money">${o.final != null ? F(o.final) : F(o.price)}</span></label>`).join('') || '<div class="mute">没有可选的项目</div>'}</div>
+      <div id="pk">${opts.map((o) => `<label class="listrow" style="cursor:pointer"><input type="checkbox" style="width:22px;height:22px;flex:none" value="${esc(o.id)}" ${o.checked ? 'checked' : ''}><div class="grow" style="min-width:0;word-break:break-word"><b>${esc(o.name || '未命名')}</b>${o.detail ? `<div class="idetail">${esc(o.detail)}</div>` : ''}${o.others && o.others.length ? `<div class="mute">${esc(o.others.join('、'))} 也选了</div>` : ''}</div><span class="money">${o.final != null ? F(o.final) : F(o.price)}</span></label>`).join('') || '<div class="mute">没有可选的项目</div>'}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding-top:8px"><button data-m="no">取消</button><button class="pri" data-m="yes">完成（<span id="pkn">${sel.size}</span>）</button></div>`, (md) => {
       const boxes = () => [...md.querySelectorAll('#pk input')];
       const count = () => (md.querySelector('#pkn').textContent = boxes().filter((b) => b.checked).length);
@@ -203,11 +203,27 @@
     return m;
   }
 
-  function itemRow(t, it, i) {
-    const all = it.shares.length === 0;
-    return `<div class="item" data-i="${i}"><div class="row nw"><input class="name" data-ibind="name" data-i="${i}" value="${esc(it.name)}" placeholder="菜名"><input class="price" inputmode="decimal" data-ibind="price" data-i="${i}" value="${money2(it.price)}" placeholder="0.00"><span class="final money" data-final="${i}"></span><button class="ghost sm" data-act="delItem" data-i="${i}" aria-label="删除">✕</button></div>
-      <div class="chips" style="margin-top:7px"><span class="chip ${all ? 'on' : ''}" data-act="itemAll" data-i="${i}">大家分</span>${t.members.map((m) => `<span class="chip ${it.shares.includes(m.id) ? 'on' : ''}" data-act="itemWho" data-i="${i}" data-id="${m.id}">${esc(m.name)}</span>`).join('')}</div></div>`;
+  function peopleBar(t, e) {
+    const parts = e.participants.filter((id) => t.members.some((m) => m.id === id));
+    if (!parts.length) return '<div class="mute" style="padding:8px 0">先在上面添加参与的人。</div>';
+    const p = ui.painter && parts.includes(ui.painter) ? ui.painter : null;
+    return `<div class="pbar"><div class="mute" style="margin-bottom:6px">${p ? `正在给 <b>${esc(memberName(t, p))}</b> 选菜：点菜卡片添加 / 取消，再点一次名字结束` : '把名字<b>拖到</b>菜上，或者先<b>点一个名字</b>再连续点菜'}</div>
+      <div class="chips">${parts.map((id) => `<span class="chip dchip ${p === id ? 'paint' : ''}" data-drag="${id}">${esc(memberName(t, id))}</span>`).join('')}</div></div>`;
   }
+
+  function itemRow(t, it, i) {
+    const parts = draft.participants;
+    const who = it.shares.filter((id) => parts.includes(id));
+    return `<div class="icard ${ui.painter ? 'painting' : ''} ${ui.painter && who.includes(ui.painter) ? 'mine' : ''}" data-drop="${i}">
+      <div class="row nw" style="align-items:flex-start">${it.qty > 1 ? `<span class="qtyb">×${it.qty}</span>` : ''}<textarea class="iname" rows="1" data-ibind="name" data-i="${i}" placeholder="菜名">${esc(it.name)}</textarea><button class="ghost sm" data-act="delItem" data-i="${i}" aria-label="删除">✕</button></div>
+      ${it.detail ? `<div class="idetail">${esc(it.detail)}</div>` : ''}
+      <div class="row nw iprice"><span class="mute">小票价</span><input class="price" inputmode="decimal" data-ibind="price" data-i="${i}" value="${money2(it.price)}" placeholder="0.00"><span class="grow"></span><span class="mute">实付</span><b class="final money" data-final="${i}"></b></div>
+      <div class="chips who"><span class="chip ${who.length ? '' : 'on'}" data-act="itemAll" data-i="${i}">所有人</span>${parts.map((id) => `<span class="chip ${who.includes(id) ? 'on' : ''}" data-act="itemWho" data-i="${i}" data-id="${id}">${esc(memberName(t, id))}</span>`).join('')}</div>
+      <div class="splitinfo" data-split="${i}"></div>
+      ${who.length >= 2 || it.qty > 1 ? `<div class="row" style="margin-top:6px">${who.length >= 2 ? `<button class="sm" data-act="itemWeights" data-i="${i}">⚖️ 不平分？调比例</button>` : ''}${it.qty > 1 ? `<button class="sm" data-act="itemSplitQty" data-i="${i}">✂️ 拆成 ${it.qty} 份分别选</button>` : ''}</div>` : ''}
+    </div>`;
+  }
+  function autosize() { document.querySelectorAll('textarea.iname').forEach((ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }); }
 
   function updateCalc() {
     const t = trip(), e = draft; if (!e || !$('#calc')) return;
@@ -216,7 +232,21 @@
     $('#itemSum').textContent = F(r.itemSum);
     $('#grand').textContent = F(grand);
     $('#factor').textContent = e.mode === 'items' && r.itemSum && grand !== r.itemSum ? `比例系数 ×${(grand / r.itemSum).toFixed(4)}：税、服务费、小费、折扣按每道菜价格比例摊进去` : '';
-    e.items.forEach((it, i) => { const el = document.querySelector(`[data-final="${i}"]`); if (el) el.textContent = e.mode === 'items' && r.itemSum ? '→ ' + F(r.itemFinal[i] || 0) : ''; });
+    e.items.forEach((it, i) => {
+      const el = document.querySelector(`[data-final="${i}"]`); if (el) el.textContent = r.itemSum ? F(r.itemFinal[i] || 0) : '';
+      const si = document.querySelector(`[data-split="${i}"]`); if (!si) return;
+      if (e.mode !== 'items') { si.textContent = '平分模式：菜品只做记录'; return; }
+      const parts = e.participants.filter((id) => t.members.some((m) => m.id === id));
+      const own = it.shares.filter((id) => parts.includes(id));
+      const who = own.length ? own : parts;
+      if (!who.length) { si.textContent = ''; return; }
+      const w = it.weights && it.weights.length === own.length && own.length ? it.weights : who.map(() => 1);
+      const amt = C.allocate(r.itemFinal[i] || 0, w);
+      const even = w.every((x) => x === w[0]);
+      if (even) si.innerHTML = `${own.length ? esc(who.map((id) => memberName(t, id)).join('、')) : '所有人'}${who.length > 1 ? '均分' : ''} · ${who.length > 1 ? '每人约 ' : ''}<b>${F(amt[0])}</b>`;
+      else si.innerHTML = who.map((id, k) => `${esc(memberName(t, id))} ${w[k]}份 <b>${F(amt[k])}</b>`).join(' · ');
+    });
+    autosize();
     const payer = e.payerId;
     const parts = e.participants.filter((id) => t.members.some((m) => m.id === id));
     let html = '<h3>每人应付</h3>';
@@ -345,24 +375,43 @@
     mode: (el) => { draft.mode = el.dataset.v; dirty(); rerenderKeepScroll(); },
     addItem: () => { draft.items.push({ id: uid(), name: '', price: 0, shares: [] }); dirty(); rerenderKeepScroll(); const ins = document.querySelectorAll('[data-ibind=name]'); ins.length && ins[ins.length - 1].focus(); },
     delItem: (el) => { draft.items.splice(+el.dataset.i, 1); dirty(); rerenderKeepScroll(); },
-    itemAll: (el) => { draft.items[+el.dataset.i].shares = []; dirty(); rerenderKeepScroll(); },
-    itemWho: (el) => { const it = draft.items[+el.dataset.i], id = el.dataset.id; const k = it.shares.indexOf(id); if (k >= 0) it.shares.splice(k, 1); else it.shares.push(id); dirty(); rerenderKeepScroll(); },
+    itemAll: (el) => { const it = draft.items[+el.dataset.i]; it.shares = []; delete it.weights; dirty(); rerenderKeepScroll(); },
+    itemWho: (el) => { toggleShare(+el.dataset.i, el.dataset.id); rerenderKeepScroll(); },
+    itemWeights: (el) => {
+      const t = trip(), it = draft.items[+el.dataset.i];
+      const own = it.shares.filter((id) => draft.participants.includes(id));
+      const w = it.weights && it.weights.length === own.length ? it.weights.slice() : own.map(() => 1);
+      const r = compute(t, draft), fin = r.itemFinal[+el.dataset.i] || 0;
+      const body = () => { const a = C.allocate(fin, w); return own.map((id, k) => `<div class="row nw item"><b class="grow">${esc(memberName(t, id))}</b><button class="sm" data-w="${k}" data-d="-1" style="width:40px">−</button><b style="width:44px;text-align:center">${w[k]} 份</b><button class="sm" data-w="${k}" data-d="1" style="width:40px">＋</button><span class="money" style="width:80px;text-align:right">${F(a[k])}</span></div>`).join(''); };
+      modal(`<h2>${esc(it.name || '这道菜')} 怎么分</h2><div class="mute">按“份数”比例分这道菜的实付 ${F(fin)}。比如一个人吃了两份就设 2。</div><div id="wb">${body()}</div><div class="row" style="justify-content:space-between;margin-top:12px"><button data-m="reset">恢复均分</button><div class="row"><button data-m="no">取消</button><button class="pri" data-m="yes">确定</button></div></div>`, (m) => {
+        m.querySelector('#wb').onclick = (ev) => { const b = ev.target.closest('[data-w]'); if (!b) return; const k = +b.dataset.w; w[k] = Math.max(0, Math.min(20, w[k] + +b.dataset.d)); if (w.every((x) => !x)) w[k] = 1; m.querySelector('#wb').innerHTML = body(); };
+        m.querySelector('[data-m=no]').onclick = closeModal;
+        m.querySelector('[data-m=reset]').onclick = () => { delete it.weights; closeModal(); dirty(); rerenderKeepScroll(); };
+        m.querySelector('[data-m=yes]').onclick = () => { it.shares = own; it.weights = w.every((x) => x === w[0]) ? undefined : w; if (!it.weights) delete it.weights; closeModal(); dirty(); rerenderKeepScroll(); };
+      });
+    },
+    itemSplitQty: (el) => {
+      const i = +el.dataset.i, it = draft.items[i], n = it.qty;
+      const prices = C.allocate(it.price, new Array(n).fill(1));
+      const copies = prices.map((p, k) => ({ id: uid(), name: it.name + ' (' + (k + 1) + '/' + n + ')', price: p, qty: 1, detail: k === 0 ? it.detail : '', shares: [] }));
+      draft.items.splice(i, 1, ...copies); dirty(); rerenderKeepScroll(); toast('已拆成 ' + n + ' 份，每份可以选不同的人');
+    },
     tipPct: (el) => { const s = draft.items.reduce((a, it) => a + (it.price || 0), 0); const base = s || draft.baseTotal || 0; draft.tip = Math.round((base * +el.dataset.v) / 100); dirty(); rerenderKeepScroll(); },
     copyExp: () => { const t = trip(), e = draft, r = compute(t, e); copyText([`【${e.title || '账单'}】${F(expTotal(e))}，${memberName(t, e.payerId)} 付款`].concat(e.participants.filter((id) => id !== e.payerId && r.shares[id] > 0).map((id) => `${memberName(t, id)} → ${memberName(t, e.payerId)}：${F(r.shares[id])}`)).join('\n')); },
     settle: () => go({ name: 'settle', tripId: view.tripId }),
     copySettle: () => copyText($('#settleText').value),
     scan: (el) => ensureMe(() => { if (draft && !draft._payerTouched && meIdOf(trip())) draft.payerId = meIdOf(trip()); startScan(el.dataset.v); }),
-    itemView: (el) => { ui.itemView = el.dataset.v; rerenderKeepScroll(); },
+    itemView: (el) => { ui.itemView = el.dataset.v; ui.painter = null; rerenderKeepScroll(); },
     pickFor: (el) => {
       const t = trip(), e = draft, id = el.dataset.id, r = compute(t, e);
       const parts = e.participants;
-      const opts = e.items.map((it, i) => ({ id: it.id, name: it.name, price: it.price, final: e.mode === 'items' ? r.itemFinal[i] : null,
+      const opts = e.items.map((it, i) => ({ id: it.id, name: (it.qty > 1 ? '×' + it.qty + ' ' : '') + it.name, detail: it.detail, price: it.price, final: e.mode === 'items' ? r.itemFinal[i] : null,
         checked: it.shares.includes(id), others: it.shares.filter((x) => x !== id).map((x) => memberName(t, x)) }));
       pickerModal(memberName(t, id) + ' 吃了什么？', opts, (ids) => {
         e.items.forEach((it) => {
           const want = ids.includes(it.id), has = it.shares.includes(id);
-          if (want && !has) it.shares.push(id);
-          if (!want && has) it.shares = it.shares.filter((x) => x !== id);
+          if (want && !has) { it.shares.push(id); delete it.weights; }
+          if (!want && has) { it.shares = it.shares.filter((x) => x !== id); delete it.weights; }
         });
         dirty(); rerenderKeepScroll();
       }, '<div class="mute" style="margin-bottom:8px">多人选同一道菜会在他们之间平分。没人选的菜按“大家分”。</div>');
@@ -385,6 +434,49 @@
     wipe: () => confirmBox('清空所有旅程和账单？不能恢复', () => { db.trips = []; save(); toast('已清空'); }, '清空'),
   };
 
+  function toggleShare(i, id, forceOn) {
+    const it = draft.items[i]; if (!it) return false;
+    const k = it.shares.indexOf(id);
+    if (k >= 0 && !forceOn) it.shares.splice(k, 1); else if (k < 0) it.shares.push(id); else return false;
+    delete it.weights; dirty(); return true;
+  }
+
+  // ---- drag a name onto a dish (pointer events: works with touch and mouse); tap a name = paint mode ----
+  let drag = null;
+  document.addEventListener('pointerdown', (ev) => {
+    const chip = ev.target.closest('[data-drag]'); if (!chip || !draft) return;
+    drag = { id: chip.dataset.drag, x: ev.clientX, y: ev.clientY, moved: false, ghost: null, over: null };
+    try { chip.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  document.addEventListener('pointermove', (ev) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 8) return;
+    if (!drag.moved) { drag.moved = true; const g = document.createElement('div'); g.className = 'dragghost'; g.textContent = memberName(trip(), drag.id); document.body.appendChild(g); drag.ghost = g; }
+    drag.ghost.style.left = ev.clientX + 'px'; drag.ghost.style.top = ev.clientY + 'px';
+    drag.ghost.style.display = 'none'; const under = document.elementFromPoint(ev.clientX, ev.clientY); drag.ghost.style.display = '';
+    const card = under && under.closest('[data-drop]');
+    if (drag.over && drag.over !== card) drag.over.classList.remove('dropover');
+    if (card) card.classList.add('dropover'); drag.over = card;
+    if (ev.clientY < 70) scrollBy(0, -14); else if (ev.clientY > innerHeight - 70) scrollBy(0, 14);
+    ev.preventDefault();
+  });
+  const endDrag = (ev) => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.ghost) d.ghost.remove();
+    if (d.over) d.over.classList.remove('dropover');
+    if (!d.moved) { ui.painter = ui.painter === d.id ? null : d.id; rerenderKeepScroll(); return; }
+    if (d.over) { const i = +d.over.dataset.drop; if (toggleShare(i, d.id, true)) { rerenderKeepScroll(); toast(memberName(trip(), d.id) + ' → ' + (draft.items[i].name || '这道菜')); } }
+  };
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', () => { if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.over) drag.over.classList.remove('dropover'); drag = null; } });
+  // paint mode: tap a dish card to toggle the selected person
+  app.addEventListener('click', (ev) => {
+    if (!ui.painter || !draft) return;
+    const card = ev.target.closest('[data-drop]'); if (!card) return;
+    if (ev.target.closest('input,textarea,button,[data-act]')) return;
+    toggleShare(+card.dataset.drop, ui.painter); rerenderKeepScroll();
+  });
+
   function dirty() { if (draft) draft._dirty = true; }
   function rerenderKeepScroll() { const y = window.scrollY; const nl = $('#nlText'); if (draft && nl) draft._nl = nl.value; const res = $('#nlResult'); const resHtml = res ? res.innerHTML : ''; render(); if ($('#nlResult')) $('#nlResult').innerHTML = resHtml; window.scrollTo(0, y); }
 
@@ -402,7 +494,7 @@
       dirty(); updateCalc();
     } else if (el.dataset.ibind && draft) {
       const it = draft.items[+el.dataset.i];
-      if (el.dataset.ibind === 'price') it.price = parseMoney(el.value) || 0; else it.name = el.value;
+      if (el.dataset.ibind === 'price') it.price = parseMoney(el.value) || 0; else { it.name = el.value; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
       dirty(); updateCalc();
     } else if (el.dataset.sbind) { db.settings[el.dataset.sbind] = el.value; save(); }
     else if (el.id === 'nlText' && draft) draft._nl = el.value;
@@ -487,7 +579,7 @@
     const r = C.parseReceiptText(text);
     if (!draft) return;
     const existing = draft.items.length;
-    r.items.forEach((it) => draft.items.push({ id: uid(), name: it.name, price: it.price, shares: [] }));
+    r.items.forEach((it) => draft.items.push({ id: uid(), name: it.name, price: it.price, qty: it.qty || 1, detail: it.detail || '', shares: [] }));
     if (r.total) draft.baseTotal = r.total;
     if (!draft.title && r.items.length) draft.title = '';
     dirty(); rerenderKeepScroll();
@@ -627,7 +719,7 @@
   function billFromDraft(t, e, extra) {
     return Object.assign({
       title: e.title || '账单', currency: cur(), mode: e.mode, baseTotal: e.baseTotal, tip: e.tip || 0, thumb: e.thumb || null,
-      items: e.items.map((it) => ({ id: it.id, name: it.name, price: it.price })),
+      items: e.items.map((it) => ({ id: it.id, name: it.name, price: it.price, qty: it.qty || 1, detail: it.detail || '' })),
     }, extra || {});
   }
   function persistDraft() {
@@ -725,7 +817,7 @@
     const post = (ids) => apiCall(o.base, 'POST', '/api/s/' + o.code + '/claim', { pid: o.pid, secret: o.secret, name: mineC.name, itemIds: ids, done: true }, o.hostKey).then((d) => { hostSess = d; render(); }).catch((err) => toast(err.message));
     if (s.bill.mode === 'even') return post([]);
     const r = sessCompute(s);
-    pickerModal('我吃了什么？', s.bill.items.map((it, i) => ({ id: it.id, name: it.name, price: it.price, final: r.itemFinal[i], checked: mineC.itemIds.includes(it.id),
+    pickerModal('我吃了什么？', s.bill.items.map((it, i) => ({ id: it.id, name: (it.qty > 1 ? '×' + it.qty + ' ' : '') + it.name, detail: it.detail, price: it.price, final: r.itemFinal[i], checked: mineC.itemIds.includes(it.id),
       others: Object.entries(s.claims).filter(([p, c]) => p !== o.pid && c.itemIds.includes(it.id)).map(([, c]) => c.name) })), post);
   };
   actions.syncBack = () => {
@@ -786,7 +878,7 @@
     if (b.mode === 'items') {
       h += `<div class="card"><h3>勾选你吃了的（和别人分的也勾上）</h3>${b.items.map((it, i) => {
         const others = Object.entries(s.claims).filter(([p, c]) => p !== J.me.pid && c.itemIds.includes(it.id)).map(([, c]) => c.name);
-        return `<label class="listrow" style="cursor:pointer"><input type="checkbox" data-jitem="${esc(it.id)}" style="width:22px;height:22px;flex:none" ${J.picks.has(it.id) ? 'checked' : ''}><div class="grow"><b>${esc(it.name || '未命名')}</b>${others.length ? `<div class="mute">${esc(others.join('、'))} 也选了</div>` : ''}</div><span class="money">${Fc(r.itemFinal[i] || 0, s)}</span></label>`;
+        return `<label class="listrow" style="cursor:pointer"><input type="checkbox" data-jitem="${esc(it.id)}" style="width:22px;height:22px;flex:none" ${J.picks.has(it.id) ? 'checked' : ''}><div class="grow" style="min-width:0;word-break:break-word"><b>${it.qty > 1 ? '×' + it.qty + ' ' : ''}${esc(it.name || '未命名')}</b>${it.detail ? `<div class="idetail">${esc(it.detail)}</div>` : ''}${others.length ? `<div class="mute">${esc(others.join('、'))} 也选了</div>` : ''}</div><span class="money">${Fc(r.itemFinal[i] || 0, s)}</span></label>`;
       }).join('')}</div>`;
     }
     h += `<div class="card"><div class="row nw"><span class="grow">${b.mode === 'even' ? '每人' : '按现在的选择，你需要付'}</span><b class="money big">${Fc(my, s)}</b></div>
