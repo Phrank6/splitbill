@@ -1,2 +1,48 @@
-# splitbill
-An application or website that help you split the bill with your firends reasonably.
+# 分账 SplitBill
+
+拍小票 → 说一句谁吃了什么 → 自动按比例算出每人该转多少钱。支持旅程模式（多笔消费，最后给出最少转账方案）和平分模式。数据只存在本机。
+
+## v1.1 新功能
+- **按人勾选**：在“谁吃了什么”里点某个人 → 弹出菜品多选清单，勾完就行。也可以切到“按菜品”给每道菜点人。
+- **扫码一起选（联机）**：付款人点“生成二维码”，设置一共几个人、付款人（默认是拍小票的你）、收款方式。朋友用手机相机扫码，在网页里填名字、勾选自己吃了什么，你这边实时看到“已完成 X / N”。全部完成后点“同步到账单”。
+- 拍小票的人默认是付款人，可以改。
+
+## 联机服务器
+联机需要一个大家手机都能访问的服务器（不用任何 npm 依赖）：
+
+```
+node server/server.js        # 默认端口 8787，数据存在 data/sessions.json，30 天自动过期
+```
+
+- **同一个 WiFi 测试**：在电脑上运行，终端会打印局域网地址（如 http://192.168.1.5:8787），手机直接打开它就是完整的 App，二维码也会用这个地址。
+- **在餐厅真正用**：部署到公网。最省事的是 Render 免费版：把仓库连到 Render，它会读取 `render.yaml` 自动部署，得到 https://xxx.onrender.com。免费版闲置会休眠，第一次打开要等几十秒；而且免费版磁盘不持久，重启后旧的联机账单会丢失（本地账单不受影响）。Railway / Fly.io / 任何 VPS 都可以，命令就是 `node server/server.js`，用环境变量 `PORT` 改端口。
+- **安卓 App 或本地打开的网页**：在 设置 → 联机 → 服务器地址 填上面的地址。
+
+联机时上传到服务器的内容：账单标题、菜品和价格、小票缩略图、付款人名字、收款方式、每个人填的名字和选择。不会上传你的其他账单。
+
+## 目录
+- `src/core.js`：核心算法（小票解析、按比例分摊、语音文字解析、最少转账结算），纯 JS，无依赖
+- `src/app.js` / `src/style.css`：界面
+- `build.js`：把以上打包成单文件 `web/index.html`，并复制到 `android/app/src/main/assets/`
+- `server/server.js`：联机服务器（零依赖 Node）
+- `vendor/qrcode/`：二维码生成（Kazuhiko Arase，MIT）
+- `android/`：安卓原生外壳（WebView + ML Kit 本地识别小票 + 系统语音识别）
+- `test/`：`node test/core.test.js` 跑算法测试
+
+## 网页版
+直接双击打开 `web/index.html` 就能用（Chrome / Edge / Safari）。
+- 小票识别：浏览器里跑 Tesseract.js，第一次需要联网下载识别模型（之后缓存）。
+- 语音：Chrome 的 Web Speech API（音频会经过 Google 服务器转文字）。Firefox 不支持，可以直接打字。
+- 想在手机上用：把 `web/` 放到任何静态托管（GitHub Pages 等），手机 Chrome 打开后“添加到主屏幕”。语音和摄像头需要 https。
+
+## 安卓 APK
+方式一（推荐，不用装 Android Studio）：把整个文件夹推到 GitHub 仓库，Actions 里的 “Build Android APK” 会自动构建，在运行结果的 Artifacts 里下载 `SplitBill-apk`，解压得到 `app-debug.apk`，发到手机安装（需要允许“安装未知来源应用”）。
+
+方式二：用 Android Studio 打开 `android/` 文件夹，点 Run。
+
+改了界面后先运行 `node build.js`，再重新构建 APK。
+
+## 算法
+- 按菜品比例：实付总额 ÷ 菜品合计 = 比例系数，税 / 服务费 / 小费 / 折扣按每道菜价格比例摊进去；多人分一道菜就在这几个人之间平分；金额全部按“分”整数计算，最大余数法保证加起来正好等于实付总额。
+- 结算：每人净额 = 垫付 − 消费；16 人以内用子集 DP 找最多的“互相抵消小组”，保证转账次数最少；超过 16 人用贪心。
+- 语音 / 文字解析：规则 + 模糊匹配（不联网、不用大模型），能理解“X 付的”“X 吃了 A 和 B”“A 大家一起分”“我和 X 分了 A”“X 吃了 A 25 块”“大家平分”“总共 300”等说法，结果会先给你确认再应用。

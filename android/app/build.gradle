@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.splitbill.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.splitbill.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    // On-device OCR, model bundled in the APK (works offline). Chinese model also reads Latin text.
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+}

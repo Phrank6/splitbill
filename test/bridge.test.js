@@ -1,0 +1,21 @@
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => { window.calls = []; window.AndroidBridge = { scanReceipt: (k) => calls.push('scan:' + k), startVoice: (l) => calls.push('voice:' + l), stopVoice: () => calls.push('stop'), share: (t) => calls.push('share'), saveFile: () => calls.push('save') }; });
+  await p.goto('file://' + __dirname + '/../web/index.html');
+  await p.click('[data-act=newTrip]'); await p.fill('#tn', '洛杉矶周末'); await p.fill('#tm', 'Frank Amy Bob'); await p.click('.modal [data-m=yes]');
+  await p.click('[data-act=newExp]');
+  await p.click('[data-act=scan][data-v=camera]');
+  await p.fill('.modal #pb', 'Frank'); await p.click('.modal [data-m=yes]');
+  await p.evaluate(() => window.__nativeOcr(JSON.stringify({ status: '正在本地识别小票…' })));
+  await p.evaluate(() => window.__nativeOcr(JSON.stringify({ text: 'Burger 15.00\nSalad 12.00\nFries 6.00\nSubtotal 33.00\nTax 3.30\nTotal 36.30' })));
+  await p.click('[data-act=voice]');
+  await p.evaluate(() => window.__nativeVoice(JSON.stringify({ text: 'Bob paid', final: false })));
+  await p.evaluate(() => window.__nativeVoice(JSON.stringify({ text: 'Bob paid，Amy had the salad，Frank had the burger，fries shared by everyone', final: true })));
+  await p.click('[data-act=applyNL]');
+  console.log(await p.textContent('#calc'));
+  await p.click('[data-act=copyExp]');
+  console.log('calls', await p.evaluate(() => calls), 'back handled:', await p.evaluate(() => window.__onBack()));
+  console.log('errors', errs); await b.close();
+})();

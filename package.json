@@ -1,0 +1,12 @@
+{
+  "name": "splitbill",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Split the bill: receipt OCR, voice, trips, QR group fill",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/core.test.js",
+    "start": "node server/server.js"
+  },
+  "engines": { "node": ">=18" }
+}

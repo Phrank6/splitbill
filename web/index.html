@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f7b5f">
+<title>分账 SplitBill</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧾%3C/text%3E%3C/svg%3E">
+<style>:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#76746d;--line:#e6e3db;--acc:#0f7b5f;--acc2:#e6f3ee;--warn:#b5452b;--warn2:#fbece7;--chip:#efede7;--r:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1f1d;--ink:#f1efe8;--mute:#a19f97;--line:#33322f;--acc:#3fbf95;--acc2:#1c3a30;--warn:#f08a6e;--warn2:#3a231d;--chip:#2a2a27}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",Roboto,sans-serif}
+#app{max-width:640px;margin:0 auto;padding:0 14px 110px;min-height:100vh}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;padding:14px 0 10px;padding-top:max(14px,env(safe-area-inset-top))}
+header.top h1{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0}
+.card h3{margin:0 0 10px;font-size:14px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 13px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.ghost{border:none;background:none;padding:6px 8px}
+button.sm{padding:5px 9px;font-size:13px;border-radius:8px}
+button.danger{color:var(--warn)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.nw{flex-wrap:nowrap}
+.grow{flex:1;min-width:0}
+input,textarea,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea{min-height:76px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid transparent;background:var(--chip);border-radius:999px;padding:5px 11px;font-size:13.5px;cursor:pointer;user-select:none}
+.chip.on{background:var(--acc2);border-color:var(--acc);color:var(--acc);font-weight:600}
+.chip.me::after{content:" · 我";opacity:.7}
+.seg{display:flex;background:var(--chip);border-radius:11px;padding:3px}
+.seg button{flex:1;border:none;background:none;padding:8px}
+.seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
+.mute{color:var(--mute);font-size:13px}
+.big{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.item{border-top:1px solid var(--line);padding:10px 0}
+.item:first-of-type{border-top:none}
+.item .name{flex:1;min-width:0}
+.item .price{width:96px;text-align:right}
+.final{font-weight:600;color:var(--acc);min-width:74px;text-align:right}
+.list a,.listrow{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;color:inherit;text-decoration:none}
+.listrow:first-child{border-top:none}
+.pill{font-size:12px;background:var(--chip);border-radius:6px;padding:2px 7px;color:var(--mute)}
+.warn{background:var(--warn2);color:var(--warn);border-radius:10px;padding:8px 11px;font-size:13px;margin:8px 0}
+.ok{background:var(--acc2);color:var(--acc);border-radius:10px;padding:8px 11px;font-size:13px;margin:8px 0}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:6}
+.fab button{box-shadow:0 6px 20px #0003;padding:13px 20px;border-radius:999px}
+.transfer{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.transfer:first-child{border-top:none}
+.arrow{color:var(--mute)}
+.mic{width:64px;height:64px;border-radius:50%;font-size:26px;display:grid;place-items:center;padding:0}
+.mic.live{background:var(--warn);border-color:var(--warn);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px #b5452b33}}
+.modal-bg{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.modal{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.modal h2{margin:0 0 12px;font-size:18px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 15px;border-radius:10px;z-index:30;font-size:14px;max-width:90vw}
+.thumb{max-width:100%;max-height:220px;border-radius:10px;display:block;margin:8px 0}
+table.bal{width:100%;border-collapse:collapse;font-size:14px}
+table.bal td,table.bal th{padding:7px 4px;border-top:1px solid var(--line);text-align:right}
+table.bal th{color:var(--mute);font-weight:500;font-size:12.5px;border-top:none}
+table.bal td:first-child,table.bal th:first-child{text-align:left}
+.pos{color:var(--acc)}.neg{color:var(--warn)}
+.progress{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:8px 0}
+.progress>div{height:100%;background:var(--acc);transition:width .2s}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.hidden{display:none}
+.qr svg{width:240px;height:240px;max-width:70vw;max-height:70vw;display:block}
+code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:13px}
+</style></head>
+<body><div id="app"></div>
+<script>(function(){var defs={"QR8bitByte":function(module,exports,require){var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+},"QRBitBuffer":function(module,exports,require){function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+},"QRErrorCorrectLevel":function(module,exports,require){module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+},"QRMaskPattern":function(module,exports,require){module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+},"QRMath":function(module,exports,require){var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+},"QRMode":function(module,exports,require){module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+},"QRPolynomial":function(module,exports,require){var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+},"QRRSBlock":function(module,exports,require){var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+},"QRUtil":function(module,exports,require){var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+},"index":function(module,exports,require){//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+}},cache={};
+function req(n){n=n.replace('./','');if(cache[n])return cache[n].exports;var m={exports:{}};cache[n]=m;defs[n](m,m.exports,req);return m.exports;}
+var QRCode=req('index'),L=req('QRErrorCorrectLevel');
+window.QRSvg=function(text,px){var q=new QRCode(-1,L.M);q.addData(text);q.make();var n=q.getModuleCount(),b=4,d='';
+for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+b)+','+(r+b)+'h1v1h-1z';
+var s=n+2*b;return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+s+' '+s+'" width="'+(px||240)+'" height="'+(px||240)+'" shape-rendering="crispEdges"><rect width="'+s+'" height="'+s+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';};})();</script>
+<script>/* SplitBill core logic — pure functions, no DOM. All money is integer cents. */
+(function (root) {
+  'use strict';
+
+  // ---------- money helpers ----------
+  const toCents = (v) => {
+    if (v === null || v === undefined || v === '') return 0;
+    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^\d.\-]/g, ''));
+    return isFinite(n) ? Math.round(n * 100) : 0;
+  };
+  const fmt = (c, sym) => {
+    const s = (sym === undefined ? '¥' : sym);
+    const neg = c < 0;
+    const a = Math.abs(c);
+    return (neg ? '-' : '') + s + Math.floor(a / 100).toLocaleString('en-US') + '.' + String(a % 100).padStart(2, '0');
+  };
+
+  // Split `total` cents proportionally to `weights` with largest-remainder so parts sum exactly to total.
+  function allocate(total, weights) {
+    const n = weights.length;
+    if (!n) return [];
+    let wsum = weights.reduce((a, b) => a + b, 0);
+    if (wsum <= 0) { weights = weights.map(() => 1); wsum = n; }
+    const raw = weights.map((w) => (total * w) / wsum);
+    const base = raw.map((x) => Math.floor(x));
+    let rem = total - base.reduce((a, b) => a + b, 0);
+    const order = raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    for (let k = 0; rem > 0; k = (k + 1) % n, rem--) base[order[k][1]]++;
+    for (let k = 0; rem < 0; k = (k + 1) % n, rem++) base[order[n - 1 - k][1]]--;
+    return base;
+  }
+
+  // ---------- expense computation ----------
+  // expense: {payerId, mode:'items'|'even', total, items:[{name, price, shares:[ids]}], participants:[ids]}
+  // returns {shares:{id:cents}, itemFinal:[cents], itemSum, factor, unassigned:[idx]}
+  function computeExpense(exp, memberIds) {
+    const parts = (exp.participants && exp.participants.length ? exp.participants : memberIds).filter((id) => memberIds.includes(id));
+    const items = exp.items || [];
+    const itemSum = items.reduce((a, it) => a + (it.price || 0), 0);
+    const total = exp.total != null && exp.total !== '' ? exp.total : (exp.baseTotal != null ? exp.baseTotal : itemSum) + (exp.tip || 0);
+    const shares = {};
+    memberIds.forEach((id) => (shares[id] = 0));
+    const res = { shares, itemFinal: [], itemSum, total, factor: itemSum ? total / itemSum : 1, unassigned: [] };
+    if (!parts.length) return res;
+
+    if (exp.mode === 'even' || !items.length || itemSum === 0) {
+      allocate(total, parts.map(() => 1)).forEach((c, i) => (shares[parts[i]] += c));
+      res.itemFinal = allocate(total, items.map((it) => it.price || 0));
+      return res;
+    }
+    // Per-person raw consumption (fractional cents ok), then scale to total.
+    const raw = {};
+    parts.forEach((id) => (raw[id] = 0));
+    items.forEach((it, idx) => {
+      let who = (it.shares || []).filter((id) => parts.includes(id));
+      if (!who.length) { res.unassigned.push(idx); who = parts; }
+      const w = it.weights && it.weights.length === who.length ? it.weights : who.map(() => 1);
+      const ws = w.reduce((a, b) => a + b, 0) || 1;
+      who.forEach((id, k) => (raw[id] += ((it.price || 0) * w[k]) / ws));
+    });
+    allocate(total, parts.map((id) => raw[id])).forEach((c, i) => (shares[parts[i]] += c));
+    res.itemFinal = allocate(total, items.map((it) => it.price || 0));
+    return res;
+  }
+
+  // Net balance per member: positive = should receive, negative = should pay.
+  function balances(trip) {
+    const ids = trip.members.map((m) => m.id);
+    const bal = {}, paid = {}, consumed = {};
+    ids.forEach((id) => { bal[id] = 0; paid[id] = 0; consumed[id] = 0; });
+    (trip.expenses || []).forEach((e) => {
+      if (!ids.includes(e.payerId)) return;
+      const r = computeExpense(e, ids);
+      const tot = Object.values(r.shares).reduce((a, b) => a + b, 0);
+      bal[e.payerId] += tot; paid[e.payerId] += tot;
+      ids.forEach((id) => { bal[id] -= r.shares[id]; consumed[id] += r.shares[id]; });
+    });
+    return { bal, paid, consumed };
+  }
+
+  // Greedy settle of a zero-sum set: [{id, amt}] -> transfers
+  function greedySettle(list) {
+    const cred = list.filter((x) => x.amt > 0).map((x) => ({ ...x }));
+    const debt = list.filter((x) => x.amt < 0).map((x) => ({ id: x.id, amt: -x.amt }));
+    const out = [];
+    while (cred.length && debt.length) {
+      cred.sort((a, b) => b.amt - a.amt); debt.sort((a, b) => b.amt - a.amt);
+      const c = cred[0], d = debt[0], x = Math.min(c.amt, d.amt);
+      out.push({ from: d.id, to: c.id, amount: x });
+      c.amt -= x; d.amt -= x;
+      if (!c.amt) cred.shift();
+      if (!d.amt) debt.shift();
+    }
+    return out;
+  }
+
+  // Minimum number of transfers: maximise the number of zero-sum groups (exact for <=16 people), greedy inside each group.
+  function settle(bal) {
+    const list = Object.keys(bal).map((id) => ({ id, amt: bal[id] })).filter((x) => x.amt !== 0);
+    const n = list.length;
+    if (!n) return [];
+    if (n > 16) return greedySettle(list);
+    const N = 1 << n, sum = new Array(N).fill(0), dp = new Array(N).fill(0), pick = new Array(N).fill(-1);
+    for (let m = 1; m < N; m++) { const i = 31 - Math.clz32(m & -m); sum[m] = sum[m & (m - 1)] + list[i].amt; }
+    for (let m = 1; m < N; m++) {
+      let best = -1, bi = -1;
+      for (let i = 0; i < n; i++) if (m & (1 << i)) { const v = dp[m ^ (1 << i)]; if (v > best) { best = v; bi = i; } }
+      dp[m] = best + (sum[m] === 0 ? 1 : 0); pick[m] = bi;
+    }
+    const groups = []; let m = N - 1, cur = [];
+    while (m) { const i = pick[m]; cur.push(list[i]); m ^= 1 << i; if (sum[m] === 0) { groups.push(cur); cur = []; } }
+    if (cur.length) groups.push(cur);
+    return groups.flatMap(greedySettle);
+  }
+
+  // ---------- Chinese numerals ----------
+  const CN_D = { 零: 0, 〇: 0, 一: 1, 壹: 1, 二: 2, 两: 2, 贰: 2, 三: 3, 叁: 3, 四: 4, 肆: 4, 五: 5, 伍: 5, 六: 6, 陆: 6, 七: 7, 柒: 7, 八: 8, 捌: 8, 九: 9, 玖: 9 };
+  const CN_U = { 十: 10, 拾: 10, 百: 100, 佰: 100, 千: 1000, 仟: 1000, 万: 10000 };
+  function cnToNum(s) {
+    if (!s) return NaN;
+    let [ip, fp] = s.split('点');
+    let total = 0, sec = 0, num = 0, any = false;
+    for (const ch of ip) {
+      if (ch in CN_D) { num = CN_D[ch]; any = true; }
+      else if (ch === '万') { sec = (sec + num) * 10000; total += sec; sec = 0; num = 0; any = true; }
+      else if (ch in CN_U) { sec += (num || 1) * CN_U[ch]; num = 0; any = true; }
+      else return NaN;
+    }
+    let v = total + sec + num;
+    if (fp) { let f = ''; for (const ch of fp) { if (!(ch in CN_D)) return NaN; f += CN_D[ch]; } v = parseFloat(v + '.' + f); }
+    return any ? v : NaN;
+  }
+  // Replace Chinese-numeral amounts like 二十五块 / 三十八元五 with digits
+  function normalizeCnNumbers(t) {
+    return t.replace(/([零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟点]+)(?=\s*(块|元|刀|美元|美金|镑|欧))/g, (m) => {
+      const v = cnToNum(m); return isNaN(v) ? m : String(v);
+    }).replace(/(\d+)\s*(块|元)\s*([一二三四五六七八九\d])(?![\d一二三四五六七八九十百千万]*\s*(块|元|个|份|碗|杯|瓶))/g, (m, a, u, b) => {
+      const d = /\d/.test(b) ? b : CN_D[b]; return a + '.' + d + u; // 十二块五 -> 12.5块
+    });
+  }
+
+  // ---------- receipt OCR text parser ----------
+  const KW = {
+    subtotal: /sub\s*-?\s*total|小\s*计|菜品金额|商品金额|消费小计/i,
+    total: /(grand\s*)?total|amount\s*due|balance\s*due|amount\s*paid|合\s*计|总\s*计|总\s*额|应\s*付|实\s*付|应\s*收|实\s*收|消费金额|结账金额|账单金额/i,
+    tax: /\btax\b|\bhst\b|\bgst\b|\bvat\b|税/i,
+    tip: /\btip\b|gratuity|service\s*(charge|fee)?|服务费|小费|茶位|餐位费/i,
+    discount: /discount|coupon|promo|savings|\boff\b|优惠|折扣|减免|抵扣|会员价|满减/i,
+    ignore: /change|cash|visa|master\s*card|amex|discover|debit|credit|card|auth|approval|tender|payment|paid\s*by|找\s*零|现\s*金|支付宝|微信|刷卡|银行卡|收银|单号|桌号|台号|人数|电话|tel|phone|date|time|日期|时间|发票|订单|order\s*#|check\s*#|table|server|guest|欢迎|谢谢|thank/i,
+  };
+  const PRICE_RE = /(-?)\s*[$¥￥€£]?\s*(\d{1,6}(?:[.,]\d{1,2}))\s*[A-Za-z]{0,2}\s*$/;
+  const INT_PRICE_RE = /(-?)\s*[$¥￥€£]\s*(\d{1,6})\s*$|\s(\d{1,5})\s*(元|块)?\s*$/;
+
+  function parseReceiptText(text) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.replace(/[|•·]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const items = [];
+    const found = { subtotal: null, total: null, tax: 0, tip: 0, discount: 0 };
+    const totals = [];
+    for (let raw of lines) {
+      let m = raw.match(PRICE_RE), price = null, neg = false, head = raw;
+      if (m) { price = parseFloat(m[2].replace(',', '.')); neg = !!m[1] || /^\s*-/.test(raw.slice(m.index)); head = raw.slice(0, m.index); }
+      else {
+        const mi = raw.match(INT_PRICE_RE);
+        if (mi && /[一-龥a-zA-Z]{2,}/.test(raw.slice(0, mi.index))) { price = parseFloat(mi[2] || mi[3]); neg = !!mi[1]; head = raw.slice(0, mi.index); }
+      }
+      if (price === null || !isFinite(price)) continue;
+      const cents = Math.round(price * 100) * (neg ? -1 : 1);
+      const low = head.toLowerCase();
+      if (KW.subtotal.test(low)) { found.subtotal = cents; continue; }
+      if (KW.tax.test(low) && !KW.total.test(low)) { found.tax += cents; continue; }
+      if (KW.tip.test(low) && !KW.total.test(low)) { found.tip += cents; continue; }
+      if (KW.total.test(low)) { totals.push(cents); continue; }
+      if (KW.discount.test(low)) { found.discount -= Math.abs(cents); continue; }
+      if (KW.ignore.test(low)) continue;
+      // item: strip qty / unit price columns, e.g. "宫保鸡丁 1 38.00" or "2 x Burger 12.00" or "Coke 2 @3.50"
+      let name = head.replace(/\s+\d+(\.\d+)?\s*$/, '').replace(/\s+\d+(\.\d+)?\s*$/, '')
+        .replace(/@\s*[$¥]?\d+([.,]\d+)?/, '').replace(/^\s*\d{1,2}\s*[xX×*]?\s+/, '').replace(/^[\-*#\d.\s]+(?=[^\d])/, '')
+        .replace(/[$¥￥€£:：]+$/, '').trim();
+      if (!name || !/[一-龥a-zA-Z]/.test(name)) continue;
+      if (name.length > 40) name = name.slice(0, 40);
+      if (cents < 0) { found.discount += cents; continue; }
+      items.push({ name, price: cents });
+    }
+    const itemSum = items.reduce((a, b) => a + b.price, 0);
+    if (totals.length) {
+      // prefer a total that is >= subtotal/items; if several, take the largest plausible (often "Total" after tip)
+      found.total = Math.max(...totals);
+    }
+    if (found.total == null) {
+      const base = found.subtotal != null ? found.subtotal : itemSum;
+      found.total = base + found.tax + found.tip + found.discount;
+    }
+    // Some receipts list unit price AND line total on the same line; if items exceed subtotal noticeably we keep them but warn
+    const warn = [];
+    if (found.subtotal != null && itemSum && Math.abs(itemSum - found.subtotal) > 1) warn.push('识别出的菜品合计(' + fmt(itemSum, '') + ')和小计(' + fmt(found.subtotal, '') + ')对不上，请检查菜品');
+    if (!items.length) warn.push('没有识别出菜品行，可以手动添加');
+    return { items, subtotal: found.subtotal, total: found.total, tax: found.tax, tip: found.tip, discount: found.discount, itemSum, warnings: warn };
+  }
+
+  // ---------- fuzzy match ----------
+  function norm(s) { return String(s || '').toLowerCase().replace(/[\s\-_.,，。'"“”‘’()（）]/g, ''); }
+  function bigrams(s) { const a = []; if (s.length < 2) return s ? [s] : []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a; }
+  function similarity(a, b) {
+    a = norm(a); b = norm(b); if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.includes(b) || b.includes(a)) return 0.6 + 0.4 * Math.min(a.length, b.length) / Math.max(a.length, b.length);
+    const A = bigrams(a), B = bigrams(b); if (!A.length || !B.length) return 0;
+    const set = new Map(); B.forEach((g) => set.set(g, (set.get(g) || 0) + 1));
+    let hit = 0; A.forEach((g) => { if (set.get(g)) { hit++; set.set(g, set.get(g) - 1); } });
+    let s = (2 * hit) / (A.length + B.length);
+    // single CJK char overlap helps short dish names (牛肉面 vs 牛肉拉面)
+    const ca = new Set(a.match(/[一-龥]/g) || []), cb = new Set(b.match(/[一-龥]/g) || []);
+    if (ca.size && cb.size) { let c = 0; ca.forEach((x) => cb.has(x) && c++); s = Math.max(s, (0.9 * c) / Math.max(ca.size, cb.size)); }
+    return s;
+  }
+
+  // ---------- natural language (voice / typed) parser ----------
+  const ALL_RE = /^(大家|所有人|全部人|全体|我们|一起|everyone|everybody|all of us|all|we|us|the group|the table)$/i;
+  const EVEN_RE = /平分|均分|\bAA\b|aa制|大家分摊|split\s*(it\s*)?(evenly|equally)|even\s*split|split\s*the\s*bill/i;
+  const PAY_RE = [
+    /(.+?)\s*(付的钱|付的款|付的|付了钱|付了|付款|买的单|买单|买了单|结的账|结账|结了账|请客|刷的卡|垫的钱|垫付|垫了|出的钱)/,
+    /(.+?)\s+(paid|covered|picked up the (check|tab|bill)|got the (check|tab|bill)|put it on (his|her|their|my) card)/i,
+    /(?:paid|covered)\s+by\s+(.+)/i,
+    /(?:由|是)\s*(.+?)\s*(付|买单|结账)/,
+  ];
+  const CONSUME_VERBS = ['吃了', '点了', '要了', '喝了', '拿了', '买了', '分了', '吃的', '点的', '喝的', '要的', '吃', '点', '喝', '要',
+    'had', 'ordered', 'got', 'ate', 'drank', 'took', 'shared', 'split', 'bought', 'gets', 'has'];
+  const PEOPLE_LIST_RE = /(?:我们有|一共有|总共有|参与的有|有|包括|一起的有|同行的有|people\s*(?:are|were)?\s*:?|with|including|there\s*(?:are|were)\s*\w*\s*of\s*us\s*:?)\s*(.+)/i;
+  const TOTAL_RE = /(?:总共|一共|合计|总计|总价|总额|加起来|total(?:\s*(?:is|was|came to|of))?|came to|altogether|in total)\D{0,6}?(\d+(?:\.\d{1,2})?)/i;
+  const AMOUNT_RE = /(\d+(?:\.\d{1,2})?)\s*(块钱|块|元|刀|美元|美金|dollars?|bucks|usd|rmb)|[$¥￥]\s*(\d+(?:\.\d{1,2})?)/i;
+  const QTY_STRIP = /^(一|两|二|三|四|五|六|七|八|九|十|几|半|\d+)?\s*(份|碗|杯|瓶|个|盘|串|只|根|块|笼|屉|罐|听|打|壶|斤|两|锅|桶)?(的)?/;
+  const QTY_STRIP_EN = /^(a|an|the|some|one|two|three|four|five|\d+)\s+(order of\s+|orders of\s+|plate of\s+|bowl of\s+|glass of\s+|cup of\s+)?(the\s+)?/i;
+  const SPLIT_NAMES = /\s*(?:、|，|,|和|跟|与|及|以及|还有|&|\band\b|\bplus\b|\/)\s*/i;
+
+  function splitList(s) { return s.split(SPLIT_NAMES).map((x) => x.trim()).filter(Boolean); }
+
+  // ctx: {members:[{id,name}], me: id|null, items:[{name,price}]}
+  function parseUtterance(textIn, ctx) {
+    ctx = ctx || {};
+    const members = (ctx.members || []).map((m) => ({ ...m }));
+    const knownItems = (ctx.items || []).map((it, i) => ({ ...it, idx: i }));
+    let text = normalizeCnNumbers(String(textIn || '')).replace(/\s+/g, ' ').trim();
+    const out = { people: [], payer: null, even: false, total: null, assignments: [], newItems: [], notes: [] };
+    if (!text) return out;
+    const meName = ctx.me ? (members.find((m) => m.id === ctx.me) || {}).name : null;
+
+    const personKey = (raw) => {
+      let s = String(raw || '').trim().replace(/^(然后|还有|另外|其中|and|then|also|but)\s*/i, '').replace(/(们|自己|一个人|单独|俩|两个|三个|几个)$/, '').replace(/(的|也|都|就|还|一起|together|also|both)$/i, '').trim();
+      if (!s) return null;
+      if (/^(我|俺|本人|me|i|myself)$/i.test(s)) return meName ? { name: meName } : { name: '我', me: true };
+      if (ALL_RE.test(s)) return { all: true };
+      // match existing member names (substring either way)
+      const hit = members.find((m) => norm(m.name) === norm(s)) || members.find((m) => norm(s).includes(norm(m.name)) && norm(m.name).length >= 1) || members.find((m) => norm(m.name).includes(norm(s)) && norm(s).length >= 2);
+      if (hit) return { name: hit.name };
+      if (s.length > 12 || /\d/.test(s)) return null;
+      if (/^(他|她|他们|她们|它|they|he|she|them|him|her|who|谁|人)$/i.test(s)) return null;
+      return { name: s.replace(/^[A-Za-z]/, (c) => c.toUpperCase()), isNew: true };
+    };
+    const addPerson = (p) => { if (p && p.name && !out.people.includes(p.name)) out.people.push(p.name); };
+    const peopleFrom = (s) => { const r = []; splitList(s).forEach((x) => { const p = personKey(x); if (p) { if (p.all) r.push('*'); else { r.push(p.name); addPerson(p); } } }); return r; };
+
+    const tm = text.match(TOTAL_RE); if (tm) out.total = Math.round(parseFloat(tm[1]) * 100);
+    if (EVEN_RE.test(text) && !/(.+?)(吃|点|喝|had|ordered|got)/i.test(text.replace(EVEN_RE, ''))) out.even = true;
+
+    const KEY_RE = /吃|点|喝|要|拿|买|付|单|请客|结账|垫|分|是|归|算|有|包括|平|总|共|合计|had|ordered|got|ate|drank|took|shar|split|paid|cover|was|were|is|are|for|with|includ|total/i;
+    const rawClauses = text.split(/[。；;！!？?\n，,]|\.\s+/).map((c) => c.trim()).filter(Boolean);
+    const clauses = [];
+    let pending = [];
+    rawClauses.forEach((c) => {
+      if (!KEY_RE.test(c)) {
+        const prev = clauses[clauses.length - 1];
+        if (prev && !pending.length && /有|包括|including|with|:|：/i.test(prev)) clauses[clauses.length - 1] = prev + '、' + c;
+        else pending.push(c);
+        return;
+      }
+      if (pending.length) { c = pending.join('、') + '、' + c; pending = []; }
+      clauses.push(c);
+    });
+    if (pending.length) clauses.push(pending.join('、'));
+
+    for (let c of clauses) {
+      // payer
+      let payerDone = false;
+      for (const re of PAY_RE) {
+        const m = c.match(re);
+        if (m) {
+          const who = m[1].replace(/^.*?(是|由|最后|结果|然后|今天)/, '').trim();
+          const p = personKey(who.split(SPLIT_NAMES).pop());
+          if (p && !p.all) { out.payer = p.name; addPerson(p); payerDone = true; }
+          c = c.replace(m[0], ' ').trim();
+          break;
+        }
+      }
+      if (!c) continue;
+      let tailAmt = '';
+      const ta = c.match(/(分|分摊|共享|一起吃|shared|split)(了|的)?\s*((?:\d+(?:\.\d{1,2})?)\s*(?:块钱|块|元|刀|美元|美金|dollars?|bucks)|[$¥￥]\s*\d+(?:\.\d{1,2})?)\s*$/i);
+      if (ta) { tailAmt = ' ' + ta[3]; c = c.slice(0, ta.index + ta[1].length + (ta[2] || '').length).trim(); }
+      if (EVEN_RE.test(c) && !CONSUME_VERBS.some((v) => c.includes(v) && v.length > 1 && !/分/.test(v))) {
+        const subj = c.replace(EVEN_RE, '').replace(/(大家|我们)?(一起)?/, '').trim();
+        if (!subj || ALL_RE.test(subj)) { out.even = true; continue; }
+      }
+      // explicit people list
+      const pl = c.match(PEOPLE_LIST_RE);
+      if (pl && !CONSUME_VERBS.some((v) => v.length > 1 && pl[1].includes(v))) {
+        const listStr = pl[1].replace(/(一起|吃饭|吃的饭|去吃|出去|聚餐|在内|几个人|个人|这几个人|for dinner|for lunch).*$/i, '');
+        const ps = splitList(listStr).map(personKey).filter((p) => p && !p.all);
+        if (ps.length >= 2 || (ps.length && /有|包括|including|with/.test(c))) { ps.forEach(addPerson); continue; }
+      }
+      // "X 大家一起分 / X shared by everyone / X 我和小王分"
+      let mEn = c.match(/^(?:the\s+)?(.+?)\s+(?:was|were|is|are)?\s*(?:shared|split)\s+(?:by|between|among|with)\s+(.+)$/i);
+      let subjectStr = null, objectStr = null;
+      if (mEn) { objectStr = mEn[1]; subjectStr = mEn[2]; }
+      else if (!/吃了|点了|喝了|要了|分了/.test(c)) {
+        const sm = c.match(/^(.+?)\s*(?:一起|一块|平|均)?\s*(?:分摊|分着吃|一起吃|共享|分)(?:了|的)?$/);
+        if (sm) {
+          // find split point: right side must be all people (or 大家)
+          const body = sm[1].replace(/(?:是|由|给|被)?$/, '');
+          for (let k = 1; k < body.length; k++) {
+            const right = body.slice(k).replace(/^(是|由|给|被)/, '').replace(/(一起|一块)$/, '');
+            const left = body.slice(0, k).replace(/(是|由|给|被)$/, '');
+            if (!right) continue;
+            const ps = splitList(right).map(personKey);
+            const strong = ps.length && ps.every((p) => p && (p.all || !p.isNew));
+            const weak = ps.length && ps.every((p) => p) && right.length <= 8;
+            if (strong || (weak && k === body.length - right.length && /[、和跟与]/.test(right))) { objectStr = left; subjectStr = right; break; }
+          }
+        }
+      }
+      if (!subjectStr) {
+        // subject verb object
+        let best = null;
+        for (const v of CONSUME_VERBS) {
+          const re = /[a-z]/i.test(v) ? new RegExp('\\b' + v + '\\b', 'i') : new RegExp(v);
+          const mm = c.match(re);
+          if (mm && (best === null || mm.index < best.index || (mm.index === best.index && v.length > best.v.length))) best = { index: mm.index, v: mm[0] };
+        }
+        if (!best || best.index === 0) {
+          // maybe "牛肉面是小王的" / "the burger was Bob's"
+          const own = c.match(/^(.+?)\s*(?:是|归|算)\s*(.+?)\s*(?:的|吃的|点的)?$/) || c.match(/^(?:the\s+)?(.+?)\s+(?:was|is|goes to|for)\s+(.+?)(?:'s)?$/i);
+          if (own) { objectStr = own[1]; subjectStr = own[2]; }
+          else continue;
+        } else {
+          subjectStr = c.slice(0, best.index).replace(/(都|也|还|就|一起|分别|各自|各|俩|两个人|together|both|each|also|then|and)\s*$/i, '').trim();
+          objectStr = c.slice(best.index + best.v.length).trim();
+        }
+      }
+      if (tailAmt) objectStr += tailAmt;
+      const whoList = peopleFrom(subjectStr);
+      if (!whoList.length) continue;
+      const objects = splitList(objectStr.replace(/^(了|的)/, '').replace(/(一起|together|between them|each)$/i, '')).filter((x) => !/^(饭|东西|something|food|stuff)$/i.test(x));
+      for (let o of objects) {
+        let price = null; const am = o.match(AMOUNT_RE);
+        if (am) { price = Math.round(parseFloat(am[1] || am[3]) * 100); o = o.replace(am[0], ''); }
+        o = o.replace(/(花了|花|是|共|for|at|,|，)\s*$/i, '').replace(QTY_STRIP_EN, '').replace(QTY_STRIP, '').replace(/^(了|的|个|份)/, '').trim();
+        if (!o) continue;
+        // match to receipt item
+        let bestIt = null, bs = 0;
+        knownItems.forEach((it) => { const s = similarity(o, it.name); if (s > bs) { bs = s; bestIt = it; } });
+        const who = whoList.includes('*') ? ['*'] : whoList;
+        if (bestIt && bs >= 0.45) out.assignments.push({ itemIndex: bestIt.idx, itemName: bestIt.name, phrase: o, people: who, score: +bs.toFixed(2) });
+        else {
+          out.newItems.push({ name: o, price, people: who });
+        }
+      }
+    }
+    if (out.payer && !out.people.includes(out.payer)) out.people.push(out.payer);
+    if (out.even) out.notes.push('检测到“平分”');
+    return out;
+  }
+
+  const api = { toCents, fmt, allocate, computeExpense, balances, settle, greedySettle, parseReceiptText, parseUtterance, similarity, cnToNum, normalizeCnNumbers };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SplitCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* SplitBill UI. Depends on window.SplitCore. Data lives in localStorage on this device only. */
+(function () {
+  'use strict';
+  const C = window.SplitCore;
+  const KEY = 'splitbill.v1';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+  const NB = window.AndroidBridge || null; // native bridge when running inside the Android app
+
+  // ---------- storage ----------
+  let db = { trips: [], settings: { myName: '', currency: '¥', ocrLang: 'chi_sim+eng', voiceLang: 'zh-CN' } };
+  let memOnly = false;
+  try { const raw = localStorage.getItem(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch (e) { memOnly = true; }
+  db.settings = Object.assign({ myName: '', currency: '¥', ocrLang: 'chi_sim+eng', voiceLang: 'zh-CN' }, db.settings || {});
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { memOnly = true; toast('本地存储不可用：数据只在本次打开期间保留'); } };
+  const cur = () => db.settings.currency;
+  const F = (c) => C.fmt(c, cur());
+  const parseMoney = (v) => (v === '' || v == null ? null : C.toCents(v));
+  const money2 = (c) => (c == null ? '' : (c / 100).toFixed(2));
+
+  // ---------- state ----------
+  let view = { name: 'home' };
+  let draft = null; // expense being edited
+  let parsed = null; // last NL parse result
+  const ui = { itemView: 'person' };
+  const stack = [];
+  function go(v, push = true) { if (push) stack.push(view); view = v; render(); window.scrollTo(0, 0); }
+  function back() {
+    if ($('.modal-bg')) { closeModal(); return true; }
+    if (!stack.length) return false;
+    if (view.name === 'expense' && draft && draft._dirty && !view.confirmLeave) { confirmBox('还没保存，确定离开吗？', () => { view.confirmLeave = true; back(); }); return true; }
+    const leaving = view.name; view = stack.pop();
+    if (leaving === 'expense') { draft = null; parsed = null; stopVoice(); }
+    if (leaving === 'host') hostSess = null;
+    render(); return true;
+  }
+  window.__onBack = () => back();
+
+  const trip = () => db.trips.find((t) => t.id === view.tripId);
+  const meIdOf = (t) => (t.members.find((m) => m.isMe) || {}).id || null;
+  const memberName = (t, id) => (t.members.find((m) => m.id === id) || {}).name || '?';
+  const expTotal = (e) => { const s = (e.items || []).reduce((a, it) => a + (it.price || 0), 0); return (e.baseTotal != null ? e.baseTotal : s) + (e.tip || 0); };
+  const compute = (t, e) => C.computeExpense(Object.assign({}, e, { total: expTotal(e) }), t.members.map((m) => m.id));
+
+  function ensureMember(t, name) {
+    name = String(name).trim(); if (!name) return null;
+    let m = t.members.find((x) => x.name === name);
+    if (!m) { m = { id: uid(), name }; if (db.settings.myName && name === db.settings.myName && !t.members.some((x) => x.isMe)) m.isMe = true; t.members.push(m); }
+    return m;
+  }
+
+  // ---------- UI helpers ----------
+  let toastT;
+  function toast(msg) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); } el.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2600); }
+  function modal(html, onMount) {
+    closeModal();
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal">' + html + '</div>';
+    bg.addEventListener('click', (e) => { if (e.target === bg) closeModal(); });
+    document.body.appendChild(bg); onMount && onMount(bg.firstChild);
+    const f = bg.querySelector('input,textarea'); if (f && !('ontouchstart' in window)) f.focus();
+    return bg.firstChild;
+  }
+  function closeModal() { const m = $('.modal-bg'); if (m) m.remove(); }
+  function confirmBox(msg, ok, okText) {
+    modal('<h2>' + esc(msg) + '</h2><div class="row" style="justify-content:flex-end"><button data-m="no">取消</button><button class="pri" data-m="yes">' + esc(okText || '确定') + '</button></div>', (m) => {
+      m.querySelector('[data-m=no]').onclick = closeModal;
+      m.querySelector('[data-m=yes]').onclick = () => { closeModal(); ok(); };
+    });
+  }
+  function promptBox(title, value, ok, placeholder) {
+    modal('<h2>' + esc(title) + '</h2><input id="pb" value="' + esc(value || '') + '" placeholder="' + esc(placeholder || '') + '"><div class="row" style="justify-content:flex-end;margin-top:12px"><button data-m="no">取消</button><button class="pri" data-m="yes">确定</button></div>', (m) => {
+      const inp = m.querySelector('#pb');
+      const done = () => { const v = inp.value.trim(); closeModal(); ok(v); };
+      m.querySelector('[data-m=no]').onclick = closeModal; m.querySelector('[data-m=yes]').onclick = done;
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
+    });
+  }
+  async function copyText(text) {
+    if (NB && NB.share) { NB.share(text); return; }
+    try { await navigator.clipboard.writeText(text); toast('已复制'); }
+    catch (e) { modal('<h2>复制下面的文字</h2><textarea style="min-height:200px" readonly>' + esc(text) + '</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button data-m="no">关闭</button></div>', (m) => { m.querySelector('[data-m=no]').onclick = closeModal; const ta = m.querySelector('textarea'); ta.select(); }); }
+  }
+
+  // ---------- render ----------
+  const app = $('#app');
+  function render() {
+    if (view.name === 'home') app.innerHTML = renderHome();
+    else if (view.name === 'trip') { if (!trip()) { view = { name: 'home' }; return render(); } app.innerHTML = renderTrip(); }
+    else if (view.name === 'expense') { app.innerHTML = renderExpense(); updateCalc(); }
+    else if (view.name === 'settle') app.innerHTML = renderSettle();
+    else if (view.name === 'settings') app.innerHTML = renderSettings();
+    else if (view.name === 'host') { if (!draft || !draft.online) { view = stack.pop() || { name: 'home' }; return render(); } app.innerHTML = renderHost(); }
+    else if (view.name === 'join') app.innerHTML = renderJoin();
+    if (view.name !== 'host' && view.name !== 'join') unsubscribe();
+  }
+
+  function renderHome() {
+    const trips = db.trips.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    return `<header class="top"><h1>🧾 分账</h1><button class="ghost" data-act="settings" aria-label="设置">⚙️</button></header>
+    ${memOnly ? '<div class="warn">当前环境不能本地存储，关掉页面后数据会丢失。可以在设置里导出备份。</div>' : ''}
+    <div class="card"><div class="row nw"><div class="grow"><b>拍小票，一键分账</b><div class="mute">拍照识别 → 说一句谁吃了什么 → 自动算出每人该转多少</div></div></div>
+      <div class="row" style="margin-top:12px"><button class="pri grow" data-act="quick">⚡ 快速分一单</button><button class="grow" data-act="newTrip">🧳 新建旅程</button></div></div>
+    <div class="card list"><h3>旅程和账单</h3>
+      ${trips.length ? trips.map((t) => { const tot = t.expenses.reduce((a, e) => a + expTotal(e), 0); return `<div class="listrow" data-act="openTrip" data-id="${t.id}"><div class="grow"><b>${esc(t.name)}</b><div class="mute">${t.members.length} 人 · ${t.expenses.length} 笔${t.quick ? ' · 单次' : ''}</div></div><div class="money">${F(tot)}</div></div>`; }).join('') : '<div class="mute">还没有记录。点上面开始。</div>'}
+    </div>`;
+  }
+
+  function renderTrip() {
+    const t = trip(); const { bal, paid, consumed } = C.balances(t);
+    const tot = t.expenses.reduce((a, e) => a + expTotal(e), 0);
+    return `<header class="top"><button class="ghost" data-act="back">←</button><h1>${esc(t.name)}</h1><button class="ghost" data-act="tripMenu">⋯</button></header>
+    <div class="card"><div class="mute">总花费</div><div class="big money">${F(tot)}</div>
+      <label class="f">成员（点名字改名 / 设为“我” / 删除）</label>
+      <div class="chips">${t.members.map((m) => `<span class="chip ${m.isMe ? 'me' : ''}" data-act="member" data-id="${m.id}">${esc(m.name)}</span>`).join('')}<span class="chip" data-act="addMember">＋ 添加</span></div></div>
+    ${t.members.length && t.expenses.length ? `<div class="card"><h3>谁垫了多少 · 谁花了多少</h3><table class="bal"><tr><th>成员</th><th>付了</th><th>消费</th><th>净额</th></tr>
+      ${t.members.map((m) => `<tr><td>${esc(m.name)}</td><td class="money">${F(paid[m.id])}</td><td class="money">${F(consumed[m.id])}</td><td class="money ${bal[m.id] > 0 ? 'pos' : bal[m.id] < 0 ? 'neg' : ''}">${bal[m.id] > 0 ? '+' : ''}${F(bal[m.id])}</td></tr>`).join('')}</table>
+      <button class="pri" style="width:100%;margin-top:12px" data-act="settle">💸 生成最少转账方案</button></div>` : ''}
+    <div class="card list"><h3>消费记录</h3>
+      ${t.expenses.length ? t.expenses.slice().reverse().map((e) => `<div class="listrow" data-act="editExp" data-id="${e.id}"><div class="grow"><b>${esc(e.title || '未命名')}</b><div class="mute">${esc(memberName(t, e.payerId))} 付款 · ${e.mode === 'even' ? '平分' : '按菜品'}${e.date ? ' · ' + esc(e.date) : ''}</div></div><div class="money">${F(expTotal(e))}</div></div>`).join('') : '<div class="mute">还没有消费。点下面“记一笔”。</div>'}
+    </div>
+    <div class="fab"><button class="pri" data-act="newExp">＋ 记一笔</button></div>`;
+  }
+
+  function chipRow(t, selected, act, extra) {
+    return `<div class="chips">${t.members.map((m) => `<span class="chip ${selected.includes(m.id) ? 'on' : ''} ${m.isMe ? 'me' : ''}" data-act="${act}" data-id="${m.id}" ${extra || ''}>${esc(m.name)}</span>`).join('')}<span class="chip" data-act="addMember">＋</span></div>`;
+  }
+
+  function renderExpense() {
+    const t = trip(), e = draft;
+    const parts = e.participants;
+    const sttVoice = voiceSupported();
+    return `<header class="top"><button class="ghost" data-act="back">←</button><h1>${e._new ? '记一笔' : '编辑账单'}</h1><button class="pri sm" data-act="saveExp">保存</button></header>
+    <div class="card"><div class="row nw"><input class="grow" data-bind="title" placeholder="名称，例如：晚饭 火锅" value="${esc(e.title)}"><input type="date" style="width:150px" data-bind="date" value="${esc(e.date || '')}"></div>
+      <label class="f">谁付的钱</label>${chipRow(t, e.payerId ? [e.payerId] : [], 'payer')}
+      <label class="f">分账方式</label><div class="seg"><button data-act="mode" data-v="items" class="${e.mode === 'items' ? 'on' : ''}">按菜品比例</button><button data-act="mode" data-v="even" class="${e.mode === 'even' ? 'on' : ''}">平分</button></div>
+      <label class="f">参与的人</label>${chipRow(t, parts, 'part')}
+    </div>
+
+    <div class="card"><h3>🧾 小票</h3>
+      <div class="row"><button class="grow" data-act="scan" data-v="camera">📷 拍照</button><button class="grow" data-act="scan" data-v="gallery">🖼️ 选图片</button><button class="grow" data-act="pasteReceipt">📝 粘贴</button></div>
+      <input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden"><input type="file" id="fileGal" accept="image/*" class="hidden">
+      <div id="ocrStatus"></div>
+      ${e.thumb ? `<img class="thumb" src="${e.thumb}" alt="小票">` : ''}
+    </div>
+
+    <div class="card"><h3>🎤 说一句谁吃了什么</h3>
+      <div class="row nw"><button class="mic ${voiceOn ? 'live' : ''}" data-act="voice" ${sttVoice ? '' : 'disabled'} aria-label="语音">🎤</button>
+      <div class="grow mute">${sttVoice ? '点一下开始说，再点一下结束。' : '这个浏览器不支持语音识别，可以直接在下面打字（手机键盘的语音输入也可以）。'}<br>例：“我、小王、小李三个人，小王付的。小王吃了牛肉面和可乐，我和小李分了鸡翅，饺子大家一起分”</div></div>
+      <textarea id="nlText" placeholder="也可以直接打字描述…" style="margin-top:10px">${esc(e._nl || '')}</textarea>
+      <div class="row" style="margin-top:8px"><button class="pri" data-act="parseNL">解析</button><select id="voiceLang" style="width:auto" data-act-change="voiceLang"><option value="zh-CN" ${db.settings.voiceLang === 'zh-CN' ? 'selected' : ''}>中文</option><option value="en-US" ${db.settings.voiceLang === 'en-US' ? 'selected' : ''}>English</option></select></div>
+      <div id="nlResult"></div>
+    </div>
+
+    <div class="card"><div class="row nw"><h3 class="grow" style="margin:0">📱 让大家自己选</h3></div>
+      <div class="mute" style="margin:6px 0 10px">生成二维码，朋友扫码后在自己手机上勾选吃了什么，你这边实时看到谁填完了。</div>
+      ${e.online ? `<button class="pri" style="width:100%" data-act="openHost">查看填写进度 · ${esc(e.online.code)}</button>` : '<button style="width:100%" data-act="shareOnline">生成二维码</button>'}
+    </div>
+
+    <div class="card" id="itemsCard"><div class="row nw"><h3 class="grow" style="margin:0">谁吃了什么 ${e.mode === 'even' ? '<span class="pill">平分模式下只做记录</span>' : ''}</h3><button class="sm" data-act="addItem">＋ 菜品</button></div>
+      <div class="seg" style="margin:10px 0 4px"><button data-act="itemView" data-v="person" class="${ui.itemView === 'person' ? 'on' : ''}">按人勾选</button><button data-act="itemView" data-v="item" class="${ui.itemView === 'item' ? 'on' : ''}">按菜品</button></div>
+      <div id="items">${!e.items.length ? '<div class="mute" style="padding-top:8px">没有菜品。拍小票、语音描述，或点“＋ 菜品”手动添加。平分的话可以不填菜品，直接填总金额。</div>' : ui.itemView === 'person' ? personRows(t, e) : e.items.map((it, i) => itemRow(t, it, i)).join('')}</div>
+    </div>
+
+    <div class="card"><h3>金额</h3>
+      <div class="row nw"><span class="grow">菜品合计</span><span class="money" id="itemSum"></span></div>
+      <label class="f">小票总金额（含税 / 服务费 / 折扣；不填就等于菜品合计）</label><input inputmode="decimal" data-bind="baseTotal" value="${money2(e.baseTotal)}" placeholder="例如 107.00">
+      <label class="f">另加小费</label><div class="row nw"><input class="grow" inputmode="decimal" data-bind="tip" value="${e.tip ? money2(e.tip) : ''}" placeholder="0"><button class="sm" data-act="tipPct" data-v="15">15%</button><button class="sm" data-act="tipPct" data-v="18">18%</button><button class="sm" data-act="tipPct" data-v="20">20%</button></div>
+      <div class="row nw" style="margin-top:12px"><b class="grow">实付总额</b><b class="money big" id="grand"></b></div>
+      <div class="mute" id="factor"></div>
+    </div>
+
+    <div class="card" id="calc"></div>
+    ${e._new ? '' : '<button class="danger" style="width:100%" data-act="delExp">删除这笔</button>'}`;
+  }
+
+  function personRows(t, e) {
+    const parts = e.participants.filter((id) => t.members.some((m) => m.id === id));
+    if (!parts.length) return '<div class="mute" style="padding-top:8px">先在上面添加参与的人。</div>';
+    const r = compute(t, e);
+    const shared = e.items.filter((it) => !it.shares.filter((id) => parts.includes(id)).length);
+    return parts.map((id) => {
+      const mine = e.items.filter((it) => it.shares.includes(id));
+      return `<div class="listrow" data-act="pickFor" data-id="${id}"><div class="grow" style="min-width:0"><b>${esc(memberName(t, id))}</b>${id === e.payerId ? ' <span class="pill">付款人</span>' : ''}<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mine.length ? mine.map((it) => esc(it.name || '未命名') + (it.shares.length > 1 ? '(÷' + it.shares.length + ')' : '')).join('、') : '还没选'}</div></div><span class="money">${F(r.shares[id] || 0)}</span><span class="mute">选 ›</span></div>`;
+    }).join('') + (shared.length ? `<div class="mute" style="padding-top:8px">大家分（没指定人）：${shared.map((it) => esc(it.name || '未命名')).join('、')}</div>` : '');
+  }
+
+  // Multi-select dish picker: options [{id,name,price,final,others:[names],checked}]
+  function pickerModal(title, opts, onDone, extraHtml) {
+    const sel = new Set(opts.filter((o) => o.checked).map((o) => o.id));
+    const m = modal(`<h2>${esc(title)}</h2>${extraHtml || ''}<div class="row" style="margin-bottom:6px"><button class="sm" data-m="all">全选</button><button class="sm" data-m="none">清空</button></div>
+      <div id="pk">${opts.map((o) => `<label class="listrow" style="cursor:pointer"><input type="checkbox" style="width:22px;height:22px;flex:none" value="${esc(o.id)}" ${o.checked ? 'checked' : ''}><div class="grow"><b>${esc(o.name || '未命名')}</b>${o.others && o.others.length ? `<div class="mute">${esc(o.others.join('、'))} 也选了</div>` : ''}</div><span class="money">${o.final != null ? F(o.final) : F(o.price)}</span></label>`).join('') || '<div class="mute">没有可选的项目</div>'}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding-top:8px"><button data-m="no">取消</button><button class="pri" data-m="yes">完成（<span id="pkn">${sel.size}</span>）</button></div>`, (md) => {
+      const boxes = () => [...md.querySelectorAll('#pk input')];
+      const count = () => (md.querySelector('#pkn').textContent = boxes().filter((b) => b.checked).length);
+      md.querySelector('#pk').addEventListener('change', count);
+      md.querySelector('[data-m=all]').onclick = () => { boxes().forEach((b) => (b.checked = true)); count(); };
+      md.querySelector('[data-m=none]').onclick = () => { boxes().forEach((b) => (b.checked = false)); count(); };
+      md.querySelector('[data-m=no]').onclick = closeModal;
+      md.querySelector('[data-m=yes]').onclick = () => { const ids = boxes().filter((b) => b.checked).map((b) => b.value); closeModal(); onDone(ids); };
+    });
+    return m;
+  }
+
+  function itemRow(t, it, i) {
+    const all = it.shares.length === 0;
+    return `<div class="item" data-i="${i}"><div class="row nw"><input class="name" data-ibind="name" data-i="${i}" value="${esc(it.name)}" placeholder="菜名"><input class="price" inputmode="decimal" data-ibind="price" data-i="${i}" value="${money2(it.price)}" placeholder="0.00"><span class="final money" data-final="${i}"></span><button class="ghost sm" data-act="delItem" data-i="${i}" aria-label="删除">✕</button></div>
+      <div class="chips" style="margin-top:7px"><span class="chip ${all ? 'on' : ''}" data-act="itemAll" data-i="${i}">大家分</span>${t.members.map((m) => `<span class="chip ${it.shares.includes(m.id) ? 'on' : ''}" data-act="itemWho" data-i="${i}" data-id="${m.id}">${esc(m.name)}</span>`).join('')}</div></div>`;
+  }
+
+  function updateCalc() {
+    const t = trip(), e = draft; if (!e || !$('#calc')) return;
+    const r = compute(t, e);
+    const grand = expTotal(e);
+    $('#itemSum').textContent = F(r.itemSum);
+    $('#grand').textContent = F(grand);
+    $('#factor').textContent = e.mode === 'items' && r.itemSum && grand !== r.itemSum ? `比例系数 ×${(grand / r.itemSum).toFixed(4)}：税、服务费、小费、折扣按每道菜价格比例摊进去` : '';
+    e.items.forEach((it, i) => { const el = document.querySelector(`[data-final="${i}"]`); if (el) el.textContent = e.mode === 'items' && r.itemSum ? '→ ' + F(r.itemFinal[i] || 0) : ''; });
+    const payer = e.payerId;
+    const parts = e.participants.filter((id) => t.members.some((m) => m.id === id));
+    let html = '<h3>每人应付</h3>';
+    if (!parts.length) html += '<div class="mute">先添加成员并选择参与的人。</div>';
+    else {
+      if (e.mode === 'items' && e.baseTotal != null && r.itemSum && Math.abs(e.baseTotal - r.itemSum) / r.itemSum > 0.35) html += '<div class="warn">小票总金额和菜品合计差得比较多，检查一下有没有漏识别的菜。</div>';
+      html += parts.map((id) => `<div class="row nw item"><span class="grow">${esc(memberName(t, id))}${id === payer ? ' <span class="pill">付款人</span>' : ''}</span><b class="money">${F(r.shares[id])}</b></div>`).join('');
+      if (payer) {
+        const lines = parts.filter((id) => id !== payer && r.shares[id] > 0).map((id) => `${memberName(t, id)} → ${memberName(t, payer)}  ${F(r.shares[id])}`);
+        html += `<div class="ok" style="white-space:pre-line">${lines.length ? esc(lines.join('\n')) : '没有人需要转账'}</div><button class="sm" data-act="copyExp">复制给群里</button>`;
+      } else html += '<div class="mute">选择付款人后会显示谁该转给谁。</div>';
+    }
+    $('#calc').innerHTML = html;
+  }
+
+  function renderSettle() {
+    const t = trip(); const { bal } = C.balances(t); const tr = C.settle(bal);
+    const text = settleText(t, tr);
+    return `<header class="top"><button class="ghost" data-act="back">←</button><h1>结算方案</h1></header>
+    <div class="card"><div class="mute">${esc(t.name)} · 共 ${t.expenses.length} 笔 · 最少 ${tr.length} 次转账</div>
+      ${tr.length ? tr.map((x) => `<div class="transfer"><b>${esc(memberName(t, x.from))}</b><span class="arrow">→</span><b class="grow">${esc(memberName(t, x.to))}</b><b class="money">${F(x.amount)}</b></div>`).join('') : '<div class="ok">已经两清了 🎉</div>'}
+    </div>
+    <div class="card"><div class="mute">这个方案先算出每个人的净额（垫付的 − 自己消费的），再找能互相抵消的小组，让转账次数尽量少，最多 ${Math.max(0, t.members.length - 1)} 次。</div>
+    <button class="pri" style="width:100%;margin-top:12px" data-act="copySettle">复制发到群里</button></div>
+    <textarea class="hidden" id="settleText">${esc(text)}</textarea>`;
+  }
+  function settleText(t, tr) {
+    const lines = [`【${t.name}】结算`, `共 ${t.expenses.length} 笔，总计 ${F(t.expenses.reduce((a, e) => a + expTotal(e), 0))}`];
+    t.expenses.forEach((e) => lines.push(`· ${e.title || '未命名'}：${memberName(t, e.payerId)} 付 ${F(expTotal(e))}`));
+    lines.push('', '转账：');
+    tr.forEach((x) => lines.push(`${memberName(t, x.from)} → ${memberName(t, x.to)}：${F(x.amount)}`));
+    if (!tr.length) lines.push('已两清');
+    return lines.join('\n');
+  }
+
+  function renderSettings() {
+    const s = db.settings;
+    return `<header class="top"><button class="ghost" data-act="back">←</button><h1>设置</h1></header>
+    <div class="card"><label class="f">我的名字（语音里说“我”时用）</label><input data-sbind="myName" value="${esc(s.myName)}" placeholder="例如 刘率">
+      <label class="f">货币符号</label><div class="chips">${['¥', '$', '€', '£', 'HK$', '₩', '¥(JPY)'].map((c) => `<span class="chip ${s.currency === c.replace('(JPY)', '') ? 'on' : ''}" data-act="currency" data-v="${c.replace('(JPY)', '')}">${c}</span>`).join('')}</div>
+      <label class="f">小票识别语言（网页版）</label><select data-sbind="ocrLang"><option value="chi_sim+eng" ${s.ocrLang === 'chi_sim+eng' ? 'selected' : ''}>中文 + 英文</option><option value="eng" ${s.ocrLang === 'eng' ? 'selected' : ''}>仅英文（更快）</option><option value="chi_tra+eng" ${s.ocrLang === 'chi_tra+eng' ? 'selected' : ''}>繁体中文 + 英文</option></select>
+    </div>
+    <div class="card"><h3>联机（扫码一起选）</h3><label class="f" style="margin-top:0">服务器地址</label><input data-sbind="server" value="${esc(s.server || '')}" placeholder="${/^https?:$/.test(location.protocol) ? esc(location.origin) + '（当前网页）' : 'https://… 或 http://192.168.x.x:8787'}">
+      <div class="mute" style="margin-top:6px">运行 node server/server.js 后填它的地址。网页本身就是从服务器打开的话可以留空。</div>
+      <label class="f">我的收款方式（显示给朋友）</label><input data-sbind="payInfo" value="${esc(s.payInfo || '')}" placeholder="Venmo @… / Zelle / 微信"></div>
+    <div class="card"><h3>数据</h3><div class="mute">所有数据只存在这台设备的浏览器 / App 里，不会上传。换手机前先导出。</div>
+      <div class="row" style="margin-top:10px"><button data-act="export">导出备份</button><button data-act="import">导入备份</button><button class="danger" data-act="wipe">清空全部</button></div>
+      <input type="file" id="importFile" accept=".json,application/json,text/plain" class="hidden"></div>
+    <div class="card mute">识别说明：网页版小票识别用的是浏览器里运行的 Tesseract（第一次要下载约 10–20MB 的识别模型，之后会缓存）；安卓 App 用的是手机本地的 Google ML Kit，不联网。网页版语音识别用的是浏览器自带的语音接口，在 Chrome 里音频会发到 Google 服务器转文字；安卓 App 优先使用手机离线语音包。</div>`;
+  }
+
+  // ---------- actions ----------
+  function newExpense(t) {
+    const me = meIdOf(t);
+    return { id: uid(), _new: true, title: '', date: new Date().toISOString().slice(0, 10), payerId: me || (t.members[0] || {}).id || null, mode: 'items', baseTotal: null, tip: 0, items: [], participants: t.members.map((m) => m.id), thumb: null };
+  }
+  function touch(t) { t.updatedAt = Date.now(); }
+
+  const actions = {
+    back: () => back(),
+    settings: () => go({ name: 'settings' }),
+    quick: () => {
+      const t = { id: uid(), name: '账单 ' + new Date().toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }), quick: true, members: [], expenses: [], updatedAt: Date.now() };
+      if (db.settings.myName) t.members.push({ id: uid(), name: db.settings.myName, isMe: true });
+      db.trips.push(t); save();
+      go({ name: 'trip', tripId: t.id });
+      draft = newExpense(t); go({ name: 'expense', tripId: t.id });
+    },
+    newTrip: () => {
+      modal(`<h2>新建旅程</h2><label class="f">名字</label><input id="tn" placeholder="例如：圣诞节 优胜美地"><label class="f">成员（用逗号、空格或顿号隔开）</label><input id="tm" placeholder="刘率, 小王, 小李" value="${esc(db.settings.myName)}"><div class="row" style="justify-content:flex-end;margin-top:14px"><button data-m="no">取消</button><button class="pri" data-m="yes">创建</button></div>`, (m) => {
+        m.querySelector('[data-m=no]').onclick = closeModal;
+        m.querySelector('[data-m=yes]').onclick = () => {
+          const name = m.querySelector('#tn').value.trim() || '新旅程';
+          const t = { id: uid(), name, members: [], expenses: [], updatedAt: Date.now() };
+          m.querySelector('#tm').value.split(/[,，、;；\s]+/).filter(Boolean).forEach((n) => ensureMember(t, n));
+          db.trips.push(t); save(); closeModal(); go({ name: 'trip', tripId: t.id });
+        };
+      });
+    },
+    openTrip: (el) => go({ name: 'trip', tripId: el.dataset.id }),
+    tripMenu: () => {
+      const t = trip();
+      modal(`<h2>${esc(t.name)}</h2><div style="display:grid;gap:8px"><button data-m="rename">重命名</button><button data-m="copy">复制结算文字</button><button class="danger" data-m="del">删除这个旅程</button><button data-m="no">取消</button></div>`, (m) => {
+        m.querySelector('[data-m=no]').onclick = closeModal;
+        m.querySelector('[data-m=rename]').onclick = () => promptBox('重命名', t.name, (v) => { if (v) { t.name = v; touch(t); save(); render(); } });
+        m.querySelector('[data-m=copy]').onclick = () => { closeModal(); copyText(settleText(t, C.settle(C.balances(t).bal))); };
+        m.querySelector('[data-m=del]').onclick = () => confirmBox('删除“' + t.name + '”？不能恢复', () => { db.trips = db.trips.filter((x) => x !== t); save(); stack.length = 0; view = { name: 'home' }; render(); }, '删除');
+      });
+    },
+    addMember: () => promptBox('添加成员', '', (v) => {
+      if (!v) return; const t = trip();
+      const added = v.split(/[,，、;；]+/).map((n) => ensureMember(t, n)).filter(Boolean);
+      if (draft) added.forEach((m) => { if (!draft.participants.includes(m.id)) draft.participants.push(m.id); if (!draft.payerId) draft.payerId = m.id; });
+      touch(t); save(); rerenderKeepScroll();
+    }, '可以一次输入多个，用逗号隔开'),
+    member: (el) => {
+      const t = trip(), m = t.members.find((x) => x.id === el.dataset.id);
+      const used = t.expenses.some((e) => e.payerId === m.id || e.participants.includes(m.id) || e.items.some((it) => it.shares.includes(m.id)));
+      modal(`<h2>${esc(m.name)}</h2><div style="display:grid;gap:8px"><button data-m="rename">改名</button><button data-m="me">${m.isMe ? '取消“我”' : '这是我'}</button><button class="danger" data-m="del">${used ? '删除（会从所有账单里移除）' : '删除'}</button><button data-m="no">取消</button></div>`, (md) => {
+        md.querySelector('[data-m=no]').onclick = closeModal;
+        md.querySelector('[data-m=rename]').onclick = () => promptBox('改名', m.name, (v) => { if (v) { m.name = v; save(); render(); } });
+        md.querySelector('[data-m=me]').onclick = () => { const was = m.isMe; t.members.forEach((x) => (x.isMe = false)); m.isMe = !was; if (m.isMe && !db.settings.myName) db.settings.myName = m.name; save(); closeModal(); render(); };
+        md.querySelector('[data-m=del]').onclick = () => confirmBox('删除 ' + m.name + '？', () => {
+          t.members = t.members.filter((x) => x !== m);
+          t.expenses.forEach((e) => { e.participants = e.participants.filter((id) => id !== m.id); e.items.forEach((it) => (it.shares = it.shares.filter((id) => id !== m.id))); if (e.payerId === m.id) e.payerId = null; });
+          save(); render();
+        }, '删除');
+      });
+    },
+    newExp: () => { draft = newExpense(trip()); go({ name: 'expense', tripId: view.tripId }); },
+    editExp: (el) => { const e = trip().expenses.find((x) => x.id === el.dataset.id); draft = JSON.parse(JSON.stringify(e)); go({ name: 'expense', tripId: view.tripId }); },
+    saveExp: () => {
+      const t = trip(), e = draft;
+      if (!t.members.length) return toast('先添加至少一个成员');
+      if (!e.payerId) return toast('选一下谁付的钱');
+      if (!expTotal(e)) return toast('金额是 0：拍小票、添加菜品或填写总金额');
+      if (!e.title) e.title = e.items.length ? e.items.slice(0, 2).map((x) => x.name).join('、') + (e.items.length > 2 ? '等' : '') : '消费';
+      const clean = JSON.parse(JSON.stringify(e)); delete clean._new; delete clean._dirty; delete clean._nl;
+      const i = t.expenses.findIndex((x) => x.id === e.id);
+      if (i >= 0) t.expenses[i] = clean; else t.expenses.push(clean);
+      touch(t); save(); draft._dirty = false; view.confirmLeave = true; toast('已保存'); back();
+    },
+    delExp: () => confirmBox('删除这笔消费？', () => { const t = trip(); t.expenses = t.expenses.filter((x) => x.id !== draft.id); touch(t); save(); draft._dirty = false; view.confirmLeave = true; back(); }, '删除'),
+    payer: (el) => { draft.payerId = el.dataset.id; draft._payerTouched = true; dirty(); rerenderKeepScroll(); },
+    part: (el) => { const id = el.dataset.id, p = draft.participants; const i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else p.push(id); dirty(); rerenderKeepScroll(); },
+    mode: (el) => { draft.mode = el.dataset.v; dirty(); rerenderKeepScroll(); },
+    addItem: () => { draft.items.push({ id: uid(), name: '', price: 0, shares: [] }); dirty(); rerenderKeepScroll(); const ins = document.querySelectorAll('[data-ibind=name]'); ins.length && ins[ins.length - 1].focus(); },
+    delItem: (el) => { draft.items.splice(+el.dataset.i, 1); dirty(); rerenderKeepScroll(); },
+    itemAll: (el) => { draft.items[+el.dataset.i].shares = []; dirty(); rerenderKeepScroll(); },
+    itemWho: (el) => { const it = draft.items[+el.dataset.i], id = el.dataset.id; const k = it.shares.indexOf(id); if (k >= 0) it.shares.splice(k, 1); else it.shares.push(id); dirty(); rerenderKeepScroll(); },
+    tipPct: (el) => { const s = draft.items.reduce((a, it) => a + (it.price || 0), 0); const base = s || draft.baseTotal || 0; draft.tip = Math.round((base * +el.dataset.v) / 100); dirty(); rerenderKeepScroll(); },
+    copyExp: () => { const t = trip(), e = draft, r = compute(t, e); copyText([`【${e.title || '账单'}】${F(expTotal(e))}，${memberName(t, e.payerId)} 付款`].concat(e.participants.filter((id) => id !== e.payerId && r.shares[id] > 0).map((id) => `${memberName(t, id)} → ${memberName(t, e.payerId)}：${F(r.shares[id])}`)).join('\n')); },
+    settle: () => go({ name: 'settle', tripId: view.tripId }),
+    copySettle: () => copyText($('#settleText').value),
+    scan: (el) => ensureMe(() => { if (draft && !draft._payerTouched && meIdOf(trip())) draft.payerId = meIdOf(trip()); startScan(el.dataset.v); }),
+    itemView: (el) => { ui.itemView = el.dataset.v; rerenderKeepScroll(); },
+    pickFor: (el) => {
+      const t = trip(), e = draft, id = el.dataset.id, r = compute(t, e);
+      const parts = e.participants;
+      const opts = e.items.map((it, i) => ({ id: it.id, name: it.name, price: it.price, final: e.mode === 'items' ? r.itemFinal[i] : null,
+        checked: it.shares.includes(id), others: it.shares.filter((x) => x !== id).map((x) => memberName(t, x)) }));
+      pickerModal(memberName(t, id) + ' 吃了什么？', opts, (ids) => {
+        e.items.forEach((it) => {
+          const want = ids.includes(it.id), has = it.shares.includes(id);
+          if (want && !has) it.shares.push(id);
+          if (!want && has) it.shares = it.shares.filter((x) => x !== id);
+        });
+        dirty(); rerenderKeepScroll();
+      }, '<div class="mute" style="margin-bottom:8px">多人选同一道菜会在他们之间平分。没人选的菜按“大家分”。</div>');
+    },
+    pasteReceipt: () => modal('<h2>粘贴小票文字</h2><div class="mute">每行一道菜，例如“牛肉面 25.00”。也可以包含小计、税、合计等行。</div><textarea id="rt" style="min-height:200px;margin-top:8px" placeholder="牛肉面 25.00&#10;宫保鸡丁 38.00&#10;合计 63.00"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button data-m="no">取消</button><button class="pri" data-m="yes">识别</button></div>', (m) => {
+      m.querySelector('[data-m=no]').onclick = closeModal;
+      m.querySelector('[data-m=yes]').onclick = () => { const v = m.querySelector('#rt').value; closeModal(); applyReceiptText(v); };
+    }),
+    voice: () => (voiceOn ? stopVoice() : startVoice()),
+    parseNL: () => doParse(),
+    applyNL: () => applyParse(),
+    currency: (el) => { db.settings.currency = el.dataset.v; save(); render(); },
+    export: () => {
+      const text = JSON.stringify({ app: 'splitbill', v: 1, exportedAt: new Date().toISOString(), db }, null, 1);
+      if (NB && NB.saveFile) return NB.saveFile('splitbill-backup.json', text);
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = 'splitbill-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+      setTimeout(() => copyText(text), 300);
+    },
+    import: () => $('#importFile').click(),
+    wipe: () => confirmBox('清空所有旅程和账单？不能恢复', () => { db.trips = []; save(); toast('已清空'); }, '清空'),
+  };
+
+  function dirty() { if (draft) draft._dirty = true; }
+  function rerenderKeepScroll() { const y = window.scrollY; const nl = $('#nlText'); if (draft && nl) draft._nl = nl.value; const res = $('#nlResult'); const resHtml = res ? res.innerHTML : ''; render(); if ($('#nlResult')) $('#nlResult').innerHTML = resHtml; window.scrollTo(0, y); }
+
+  app.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT') return;
+    const fn = actions[el.dataset.act]; if (fn) { ev.preventDefault(); fn(el); }
+  });
+  app.addEventListener('input', (ev) => {
+    const el = ev.target;
+    if (el.dataset.bind && draft) {
+      const k = el.dataset.bind;
+      if (k === 'baseTotal') draft.baseTotal = parseMoney(el.value);
+      else if (k === 'tip') draft.tip = parseMoney(el.value) || 0;
+      else draft[k] = el.value;
+      dirty(); updateCalc();
+    } else if (el.dataset.ibind && draft) {
+      const it = draft.items[+el.dataset.i];
+      if (el.dataset.ibind === 'price') it.price = parseMoney(el.value) || 0; else it.name = el.value;
+      dirty(); updateCalc();
+    } else if (el.dataset.sbind) { db.settings[el.dataset.sbind] = el.value; save(); }
+    else if (el.id === 'nlText' && draft) draft._nl = el.value;
+  });
+  app.addEventListener('change', (ev) => {
+    const el = ev.target;
+    if (el.id === 'voiceLang') { db.settings.voiceLang = el.value; save(); }
+    if (el.dataset.sbind) { db.settings[el.dataset.sbind] = el.value; save(); }
+    if (el.id === 'fileCam' || el.id === 'fileGal') { const f = el.files && el.files[0]; el.value = ''; if (f) ocrFile(f); }
+    if (el.id === 'importFile') {
+      const f = el.files && el.files[0]; if (!f) return;
+      f.text().then((txt) => { const j = JSON.parse(txt); const d = j.db || j; if (!Array.isArray(d.trips)) throw new Error('bad'); confirmBox(`导入 ${d.trips.length} 个旅程？会和现有数据合并`, () => { d.trips.forEach((t) => { const i = db.trips.findIndex((x) => x.id === t.id); if (i >= 0) db.trips[i] = t; else db.trips.push(t); }); save(); toast('已导入'); }); }).catch(() => toast('文件格式不对'));
+    }
+  });
+
+  // ---------- receipt OCR ----------
+  function ocrStatus(html) { const el = $('#ocrStatus'); if (el) el.innerHTML = html; }
+  // The person holding the phone (who scans the receipt) is "me" and the default payer.
+  function ensureMe(cb) {
+    const t = trip(); if (meIdOf(t)) return cb();
+    const known = db.settings.myName && t.members.find((m) => m.name === db.settings.myName);
+    if (known) { known.isMe = true; save(); return cb(); }
+    if (db.settings.myName) { const m = ensureMember(t, db.settings.myName); m.isMe = true; if (draft && !draft.participants.includes(m.id)) draft.participants.push(m.id); save(); return cb(); }
+    promptBox('你叫什么？（拍小票的人默认是付款人）', '', (v) => {
+      if (!v) return; db.settings.myName = v; const m = ensureMember(t, v); t.members.forEach((x) => (x.isMe = false)); m.isMe = true;
+      if (draft && !draft.participants.includes(m.id)) draft.participants.push(m.id); save(); rerenderKeepScroll(); cb();
+    }, '例如 刘率');
+  }
+  function startScan(kind) {
+    if (NB && NB.scanReceipt) { ocrStatus('<div class="mute">正在打开' + (kind === 'camera' ? '相机' : '相册') + '…</div>'); NB.scanReceipt(kind); return; }
+    $(kind === 'camera' ? '#fileCam' : '#fileGal').click();
+  }
+  window.__nativeOcr = (payload) => {
+    const r = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    if (r.error) { ocrStatus('<div class="warn">' + esc(r.error) + '</div>'); return; }
+    if (r.cancelled) { ocrStatus(''); return; }
+    if (r.status) { ocrStatus('<div class="mute">' + esc(r.status) + '</div>'); return; }
+    if (draft && r.image) draft.thumb = r.image;
+    applyReceiptText(r.text || '');
+  };
+
+  function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); }); }
+  function fileToCanvas(file, maxW) {
+    return new Promise((res, rej) => {
+      const img = new Image(); img.onload = () => {
+        const sc = Math.min(1, maxW / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c);
+      }; img.onerror = rej; img.src = URL.createObjectURL(file);
+    });
+  }
+  function enhance(c) {
+    const ctx = c.getContext('2d'), d = ctx.getImageData(0, 0, c.width, c.height), p = d.data;
+    let mn = 255, mx = 0; const g = new Uint8ClampedArray(p.length / 4);
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) { const v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; g[j] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const span = Math.max(1, mx - mn);
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) { let v = ((g[j] - mn) * 255) / span; v = v < 128 ? v * 0.8 : Math.min(255, v * 1.1); p[i] = p[i + 1] = p[i + 2] = v; }
+    ctx.putImageData(d, 0, 0); return c;
+  }
+  async function ocrFile(file) {
+    try {
+      const thumbC = await fileToCanvas(file, 700); if (draft) { draft.thumb = thumbC.toDataURL('image/jpeg', 0.55); }
+      ocrStatus('<div class="mute">正在加载识别模型（第一次会比较慢）…</div><div class="progress"><div style="width:3%"></div></div>');
+      if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+      const c = enhance(await fileToCanvas(file, 2200));
+      const lang = db.settings.ocrLang || 'chi_sim+eng';
+      const worker = await Tesseract.createWorker(lang.split('+'), 1, { logger: (m) => { const bar = $('#ocrStatus .progress>div'); if (bar && m.progress != null) bar.style.width = Math.round((m.status && m.status.includes('recogn') ? 50 + m.progress * 50 : m.progress * 50)) + '%'; const tx = $('#ocrStatus .mute'); if (tx && m.status) tx.textContent = (m.status.includes('recogn') ? '正在识别文字…' : '正在加载识别模型…'); } });
+      await worker.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '6' });
+      const { data } = await worker.recognize(c); await worker.terminate();
+      // Tesseract puts spaces between CJK chars; remove them
+      const text = data.text.replace(/([一-龥])\s+(?=[一-龥])/g, '$1');
+      applyReceiptText(text);
+    } catch (err) {
+      console.error(err);
+      ocrStatus('<div class="warn">识别失败：' + esc(err.message || err) + '。可能是没联网下载不了识别模型，或者在不允许加载外部脚本的预览环境里。可以用“粘贴文字”或手动添加菜品。</div>');
+      rerenderKeepScrollSafe();
+    }
+  }
+  function rerenderKeepScrollSafe() { const s = $('#ocrStatus') ? $('#ocrStatus').innerHTML : ''; rerenderKeepScroll(); ocrStatus(s); }
+
+  function applyReceiptText(text) {
+    const r = C.parseReceiptText(text);
+    if (!draft) return;
+    const existing = draft.items.length;
+    r.items.forEach((it) => draft.items.push({ id: uid(), name: it.name, price: it.price, shares: [] }));
+    if (r.total) draft.baseTotal = r.total;
+    if (!draft.title && r.items.length) draft.title = '';
+    dirty(); rerenderKeepScroll();
+    let msg = `<div class="ok">识别到 ${r.items.length} 道菜${r.total ? '，总金额 ' + F(r.total) : ''}${r.tax ? '（税 ' + F(r.tax) + '）' : ''}${r.tip ? '（小费/服务费 ' + F(r.tip) + '）' : ''}${r.discount ? '（优惠 ' + F(r.discount) + '）' : ''}。${existing ? '已追加到原有菜品后面。' : ''}请核对一下，然后说一句或点名字指定谁吃了什么。</div>`;
+    r.warnings.forEach((w) => (msg += `<div class="warn">${esc(w)}</div>`));
+    msg += `<details><summary class="mute">查看识别出的原始文字</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(text)}</pre></details>`;
+    ocrStatus(msg);
+  }
+
+  // ---------- voice ----------
+  let voiceOn = false, rec = null, baseText = '';
+  function voiceSupported() { return !!((NB && NB.startVoice) || window.SpeechRecognition || window.webkitSpeechRecognition); }
+  function setNL(text) { const ta = $('#nlText'); if (ta) ta.value = text; if (draft) draft._nl = text; }
+  function markMic() { const b = $('.mic'); if (b) b.classList.toggle('live', voiceOn); }
+  function startVoice() {
+    const ta = $('#nlText'); baseText = ta && ta.value ? ta.value.trim() + (ta.value.trim() ? '，' : '') : '';
+    const lang = db.settings.voiceLang || 'zh-CN';
+    if (NB && NB.startVoice) { voiceOn = true; markMic(); NB.startVoice(lang); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return toast('不支持语音识别');
+    rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = true;
+    let finalT = '';
+    rec.onresult = (e) => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalT += r[0].transcript; else interim += r[0].transcript; } setNL(baseText + finalT + interim); };
+    rec.onerror = (e) => { toast(e.error === 'not-allowed' ? '没有麦克风权限' : '语音识别出错：' + e.error); };
+    rec.onend = () => { voiceOn = false; markMic(); rec = null; if (finalT) doParse(); };
+    try { rec.start(); voiceOn = true; markMic(); toast('开始说吧，说完再点一次'); } catch (e) { toast('无法启动语音：' + e.message); }
+  }
+  function stopVoice() { if (NB && NB.stopVoice && voiceOn) NB.stopVoice(); if (rec) try { rec.stop(); } catch (e) {} voiceOn = false; markMic(); }
+  window.__nativeVoice = (payload) => {
+    const r = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    if (r.error) { voiceOn = false; markMic(); toast(r.error); return; }
+    if (r.text != null) setNL(baseText + r.text);
+    if (r.final || r.listening === false) { voiceOn = false; markMic(); if (r.text) doParse(); }
+  };
+
+  // ---------- NL parse → preview → apply ----------
+  function doParse() {
+    const t = trip(), text = ($('#nlText') || {}).value || '';
+    if (!text.trim()) return toast('先说一句或输入一段描述');
+    draft._nl = text;
+    parsed = C.parseUtterance(text, { members: t.members, me: meIdOf(t), items: draft.items });
+    if (!meIdOf(t) && db.settings.myName) parsed.people = parsed.people.map((p) => (p === '我' ? db.settings.myName : p));
+    const p = parsed;
+    const pname = (x) => (x === '*' ? '大家' : x === '我' ? '我（先在成员里点自己设为“我”）' : x);
+    const newPeople = p.people.filter((n) => !t.members.some((m) => m.name === n));
+    let h = '<div class="card" style="background:var(--bg);margin:10px 0 0"><h3>理解结果</h3>';
+    if (p.people.length) h += `<div>👥 人：${p.people.map((n) => esc(n) + (newPeople.includes(n) ? ' <span class="pill">新</span>' : '')).join('、')}</div>`;
+    if (p.payer) h += `<div>💳 付款人：<b>${esc(p.payer)}</b></div>`;
+    if (p.total) h += `<div>💰 总金额：${F(p.total)}</div>`;
+    if (p.even) h += '<div>➗ 平分</div>';
+    p.assignments.forEach((a) => (h += `<div>🍽️ ${esc(a.itemName)} ← ${a.people.map((x) => esc(pname(x))).join('、')}${a.score < 0.8 ? ` <span class="pill">听到“${esc(a.phrase)}”</span>` : ''}</div>`));
+    p.newItems.forEach((a) => (h += `<div>➕ 新菜品 ${esc(a.name)}${a.price ? ' ' + F(a.price) : ''} ← ${a.people.map((x) => esc(pname(x))).join('、')}</div>`));
+    if (!p.people.length && !p.payer && !p.assignments.length && !p.newItems.length && !p.even && !p.total) h += '<div class="warn">没听懂。试试“名字 + 吃了/点了 + 菜名”，“谁付的”，或“大家平分”。</div>';
+    else h += '<button class="pri" style="width:100%;margin-top:10px" data-act="applyNL">应用到这笔账单</button>';
+    h += '</div>';
+    $('#nlResult').innerHTML = h;
+  }
+  function applyParse() {
+    const t = trip(), p = parsed, e = draft; if (!p) return;
+    const idOf = (name) => { if (name === '我') { const me = meIdOf(t); if (me) return me; const m = ensureMember(t, db.settings.myName || '我'); m.isMe = true; return m.id; } return ensureMember(t, name).id; };
+    p.people.forEach((n) => { const id = idOf(n); if (!e.participants.includes(id)) e.participants.push(id); });
+    if (p.payer) e.payerId = idOf(p.payer);
+    if (p.total) e.baseTotal = p.total;
+    if (p.even) e.mode = 'even';
+    const toIds = (arr) => (arr.includes('*') ? [] : arr.map(idOf));
+    p.assignments.forEach((a) => { const it = e.items[a.itemIndex]; if (it) it.shares = toIds(a.people); });
+    p.newItems.forEach((a) => e.items.push({ id: uid(), name: a.name, price: a.price || 0, shares: toIds(a.people) }));
+    // ids added by participants
+    [].concat(...p.assignments.map((a) => a.people), ...p.newItems.map((a) => a.people)).forEach((n) => { if (n !== '*') { const id = idOf(n); if (!e.participants.includes(id)) e.participants.push(id); } });
+    if (!e.payerId && t.members.length) e.payerId = meIdOf(t) || t.members[0].id;
+    touch(t); save(); dirty(); parsed = null;
+    const zero = e.items.filter((it) => !it.price).length;
+    rerenderKeepScroll(); $('#nlResult').innerHTML = '<div class="ok">已应用。' + (zero ? `有 ${zero} 道菜还没有价格，记得填上。` : '往下看每人应付。') + '</div>';
+  }
+
+  // =====================================================================
+  // Online mode: host shows a QR code, friends open /j/CODE and tick what they had.
+  // =====================================================================
+  const serverBase = () => String(db.settings.server || (/^https?:$/.test(location.protocol) ? location.origin : '')).trim().replace(/\/+$/, '');
+  async function apiCall(base, method, p, body, hostKey) {
+    const headers = { 'Content-Type': 'application/json' }; if (hostKey) headers['X-Host-Key'] = hostKey;
+    let res;
+    try { res = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { throw new Error('连不上服务器 ' + base + '（检查网络或服务器地址）'); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || ('服务器错误 ' + res.status));
+    return j;
+  }
+  const joinLink = (base, code) => base + '/j/' + code;
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const Fc = (c, sess) => C.fmt(c, (sess && sess.bill.currency) || cur());
+
+  // Amounts for an online session. Returns {shares:{pid:c}, itemFinal, total, itemSum, unclaimed:[names], perHead}
+  function sessCompute(sess) {
+    const b = sess.bill, pids = Object.keys(sess.claims);
+    const itemSum = b.items.reduce((a, it) => a + it.price, 0);
+    const total = (b.baseTotal != null ? b.baseTotal : itemSum) + (b.tip || 0);
+    if (b.mode === 'even') {
+      const parts = C.allocate(total, new Array(Math.max(b.headcount, pids.length, 1)).fill(1));
+      const shares = {}; pids.forEach((p, i) => (shares[p] = parts[i]));
+      return { shares, itemFinal: C.allocate(total, b.items.map((i) => i.price)), total, itemSum, unclaimed: [], perHead: parts[parts.length - 1] };
+    }
+    const items = b.items.map((it) => ({ name: it.name, price: it.price, shares: pids.filter((p) => sess.claims[p].itemIds.includes(it.id)) }));
+    const itemFinal = C.allocate(total, b.items.map((i) => i.price));
+    const unclaimedIdx = items.map((it, i) => (it.shares.length ? -1 : i)).filter((i) => i >= 0);
+    const unclaimed = unclaimedIdx.map((i) => b.items[i].name);
+    const settled = sess.locked || doneCount(sess) >= b.headcount;
+    if (!settled && unclaimedIdx.length && pids.length) {
+      // Still collecting: each person only pays for what they picked; unclaimed dishes stay unassigned for now.
+      const claimed = items.filter((it) => it.shares.length);
+      const claimedTotal = itemFinal.reduce((a, c, i) => a + (items[i].shares.length ? c : 0), 0);
+      const r = C.computeExpense({ mode: 'items', total: claimedTotal, items: claimed, participants: pids }, pids);
+      return { shares: r.shares, itemFinal, total, itemSum, unclaimed, pending: itemFinal.reduce((a, c, i) => a + (items[i].shares.length ? 0 : c), 0) };
+    }
+    const r = C.computeExpense({ mode: 'items', total, items, participants: pids }, pids);
+    return { shares: r.shares, itemFinal: r.itemFinal, total, itemSum, unclaimed, pending: 0 };
+  }
+  const doneCount = (sess) => Object.values(sess.claims).filter((c) => c.done).length;
+
+  let live = null; // {code, base, es, timer}
+  function subscribe(base, code, onData) {
+    unsubscribe();
+    live = { code, base };
+    const poll = () => apiCall(base, 'GET', '/api/s/' + code).then(onData).catch(() => {});
+    try {
+      const es = new EventSource(base + '/api/s/' + code + '/stream');
+      es.onmessage = (ev) => { try { onData(JSON.parse(ev.data)); } catch (e) {} };
+      es.onerror = () => { if (live && !live.timer) live.timer = setInterval(poll, 4000); };
+      es.onopen = () => { if (live && live.timer) { clearInterval(live.timer); live.timer = null; } };
+      live.es = es;
+    } catch (e) { live.timer = setInterval(poll, 4000); }
+    poll();
+  }
+  function unsubscribe() { if (live) { if (live.es) live.es.close(); if (live.timer) clearInterval(live.timer); live = null; } }
+
+  function billFromDraft(t, e, extra) {
+    return Object.assign({
+      title: e.title || '账单', currency: cur(), mode: e.mode, baseTotal: e.baseTotal, tip: e.tip || 0, thumb: e.thumb || null,
+      items: e.items.map((it) => ({ id: it.id, name: it.name, price: it.price })),
+    }, extra || {});
+  }
+  function persistDraft() {
+    const t = trip(), e = draft; if (!t || !e) return;
+    if (!e.title) e.title = e.items.length ? e.items.slice(0, 2).map((x) => x.name).join('、') + (e.items.length > 2 ? '等' : '') : '账单';
+    const clean = JSON.parse(JSON.stringify(e)); delete clean._new; delete clean._dirty; delete clean._nl; delete clean._payerTouched;
+    const i = t.expenses.findIndex((x) => x.id === e.id);
+    if (i >= 0) t.expenses[i] = clean; else t.expenses.push(clean);
+    e._new = false; touch(t); save();
+  }
+
+  actions.shareOnline = () => ensureMe(() => {
+    const t = trip(), e = draft, base = serverBase();
+    if (!base) {
+      modal(`<h2>需要一个联机服务器</h2><div class="mute">朋友要在自己手机上打开同一张账单，需要一个大家都能访问的地址。运行 <code>node server/server.js</code>（在电脑上或免费云主机上），然后把地址填到这里。</div><label class="f">服务器地址</label><input id="sv" placeholder="https://your-app.onrender.com 或 http://192.168.1.5:8787" value="${esc(db.settings.server || '')}"><div class="row" style="justify-content:flex-end;margin-top:12px"><button data-m="no">取消</button><button class="pri" data-m="yes">保存并继续</button></div>`, (m) => {
+        m.querySelector('[data-m=no]').onclick = closeModal;
+        m.querySelector('[data-m=yes]').onclick = () => { db.settings.server = m.querySelector('#sv').value.trim(); save(); closeModal(); if (serverBase()) actions.shareOnline(); };
+      });
+      return;
+    }
+    if (e.mode === 'items' && !e.items.length) return toast('先拍小票或添加菜品，朋友才有东西可选');
+    let n = Math.max(e.participants.length, 2);
+    const me = meIdOf(t); let payer = e.payerId || me;
+    const payerChips = () => t.members.map((m) => `<span class="chip ${m.id === payer ? 'on' : ''}" data-p="${m.id}">${esc(m.name)}${m.isMe ? '（我）' : ''}</span>`).join('');
+    modal(`<h2>让大家自己选</h2>
+      <label class="f">一共几个人一起消费（包括你）</label>
+      <div class="row nw"><button data-m="minus" style="width:48px">−</button><b id="hc" class="big" style="width:60px;text-align:center">${n}</b><button data-m="plus" style="width:48px">＋</button><span class="mute grow">填满这么多人才算完成</span></div>
+      <label class="f">付款人（默认是拍小票的你）</label><div class="chips" id="pc">${payerChips()}</div>
+      <label class="f">收款方式（可选，会显示给朋友）</label><input id="pi" placeholder="例如：Venmo @frank-liu / Zelle 手机号 / 微信" value="${esc(db.settings.payInfo || '')}">
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button data-m="no">取消</button><button class="pri" data-m="yes">生成二维码</button></div>`, (m) => {
+      m.querySelector('[data-m=minus]').onclick = () => { n = Math.max(1, n - 1); m.querySelector('#hc').textContent = n; };
+      m.querySelector('[data-m=plus]').onclick = () => { n = Math.min(100, n + 1); m.querySelector('#hc').textContent = n; };
+      m.querySelector('#pc').onclick = (ev) => { const c = ev.target.closest('[data-p]'); if (c) { payer = c.dataset.p; m.querySelector('#pc').innerHTML = payerChips(); } };
+      m.querySelector('[data-m=no]').onclick = closeModal;
+      m.querySelector('[data-m=yes]').onclick = async (ev) => {
+        ev.target.disabled = true; ev.target.textContent = '创建中…';
+        const payInfo = m.querySelector('#pi').value.trim(); db.settings.payInfo = payInfo;
+        try {
+          e.payerId = payer;
+          const r = await apiCall(base, 'POST', '/api/s', { bill: billFromDraft(t, e, { payerName: memberName(t, payer), payInfo, headcount: n }) });
+          const meId = meIdOf(t), pid = 'h' + uid(), secret = uid() + uid();
+          const mine = e.items.filter((it) => it.shares.includes(meId)).map((it) => it.id);
+          await apiCall(base, 'POST', '/api/s/' + r.code + '/claim', { pid, secret, name: memberName(t, meId), itemIds: mine, done: false }, r.hostKey);
+          e.online = { code: r.code, hostKey: r.hostKey, base, pid, secret };
+          persistDraft(); closeModal();
+          go({ name: 'host', tripId: view.tripId });
+        } catch (err) { ev.target.disabled = false; ev.target.textContent = '生成二维码'; toast(err.message); }
+      };
+    });
+  });
+
+  actions.openHost = async () => {
+    const t = trip(), e = draft, o = e.online;
+    try { // push latest items / totals in case the bill was edited after sharing
+      await apiCall(o.base, 'PUT', '/api/s/' + o.code, { bill: billFromDraft(t, e, { payerName: memberName(t, e.payerId) }) }, o.hostKey);
+    } catch (err) { toast(err.message); }
+    go({ name: 'host', tripId: view.tripId });
+  };
+
+  // ---------- host screen ----------
+  let hostSess = null;
+  function renderHost() {
+    const e = draft, o = e.online, s = hostSess;
+    if (!live || live.code !== o.code) subscribe(o.base, o.code, (d) => { hostSess = d; if (view.name === 'host') { const y = scrollY; app.innerHTML = renderHost(); scrollTo(0, y); } });
+    const link = joinLink(o.base, o.code);
+    let h = `<header class="top"><button class="ghost" data-act="back">←</button><h1>大家一起选 · ${esc(o.code)}</h1></header>
+    <div class="card" style="text-align:center"><div class="qr" style="display:inline-block;background:#fff;padding:8px;border-radius:12px">${window.QRSvg ? window.QRSvg(link, 240) : ''}</div>
+      <div class="mute" style="word-break:break-all;margin-top:6px">${esc(link)}</div>
+      <div class="row" style="justify-content:center;margin-top:8px"><button class="sm" data-act="copyLink">复制链接</button></div>
+      <div class="mute" style="margin-top:6px">朋友用手机相机扫码，不用装 App</div></div>`;
+    if (!s) return h + '<div class="card mute">连接中…</div>';
+    const b = s.bill, r = sessCompute(s), claims = Object.entries(s.claims), done = doneCount(s);
+    const pct = Math.min(100, Math.round((done / b.headcount) * 100));
+    h += `<div class="card"><div class="row nw"><div class="grow"><div class="mute">已完成</div><div class="big">${done} / ${b.headcount}</div></div>
+      <div class="row nw"><button class="sm" data-act="hc" data-v="-1">−</button><span class="mute">人数</span><button class="sm" data-act="hc" data-v="1">＋</button></div></div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="mute">${esc(b.title)} · 实付 ${Fc(r.total, s)} · ${esc(b.payerName)} 付款${b.mode === 'even' ? ' · 平分（每人 ' + Fc(r.perHead, s) + '）' : ''}</div>
+      ${claims.length < b.headcount ? `<div class="mute">还有 ${b.headcount - claims.length} 人没扫码</div>` : ''}
+      ${r.unclaimed.length ? `<div class="warn">还没人选：${r.unclaimed.map(esc).join('、')}${r.pending ? '（' + Fc(r.pending, s) + '，全员完成或锁定后会由大家平摊）' : '（已由大家平摊）'}</div>` : ''}
+      ${s.locked ? '<div class="ok">🔒 已锁定，朋友不能再改</div>' : ''}</div>
+    <div class="card"><h3>每个人</h3>${claims.length ? claims.map(([pid, c]) => `<div class="item"><div class="row nw"><b class="grow">${c.done ? '✅' : '⏳'} ${esc(c.name)}${c.isHost ? ' <span class="pill">你</span>' : ''}${c.name === b.payerName ? ' <span class="pill">付款人</span>' : ''}</b><b class="money">${Fc(r.shares[pid] || 0, s)}</b>${c.isHost ? '' : `<button class="ghost sm" data-act="kick" data-id="${esc(pid)}">✕</button>`}</div>
+      <div class="mute">${b.mode === 'even' ? (c.done ? '已确认' : '还没确认') : c.itemIds.length ? c.itemIds.map((id) => esc((b.items.find((i) => i.id === id) || {}).name || '')).join('、') : (c.done ? '什么都没选' : '正在选…')}</div></div>`).join('') : '<div class="mute">还没有人加入</div>'}
+      <button style="width:100%;margin-top:10px" data-act="hostPick">${b.mode === 'even' ? '我确认' : '选我吃了什么'}</button></div>
+    <div class="row"><button class="grow" data-act="lock">${s.locked ? '🔓 解锁' : '🔒 锁定'}</button><button class="pri grow" data-act="syncBack">同步到账单</button></div>`;
+    return h;
+  }
+  const hostPut = (body) => { const o = draft.online; return apiCall(o.base, 'PUT', '/api/s/' + o.code, body, o.hostKey).then((d) => { hostSess = d; render(); }).catch((err) => toast(err.message)); };
+  actions.copyLink = () => copyText(joinLink(draft.online.base, draft.online.code));
+  actions.hc = (el) => { if (!hostSess) return; hostPut({ bill: { headcount: Math.max(1, hostSess.bill.headcount + +el.dataset.v) } }); };
+  actions.lock = () => hostSess && hostPut({ locked: !hostSess.locked });
+  actions.kick = (el) => confirmBox('把 ' + (hostSess.claims[el.dataset.id] || {}).name + ' 移出？', () => hostPut({ removeClaim: el.dataset.id }), '移出');
+  actions.hostPick = () => {
+    const s = hostSess, o = draft.online; if (!s) return;
+    const mineC = s.claims[o.pid] || { itemIds: [], name: memberName(trip(), meIdOf(trip())) };
+    const post = (ids) => apiCall(o.base, 'POST', '/api/s/' + o.code + '/claim', { pid: o.pid, secret: o.secret, name: mineC.name, itemIds: ids, done: true }, o.hostKey).then((d) => { hostSess = d; render(); }).catch((err) => toast(err.message));
+    if (s.bill.mode === 'even') return post([]);
+    const r = sessCompute(s);
+    pickerModal('我吃了什么？', s.bill.items.map((it, i) => ({ id: it.id, name: it.name, price: it.price, final: r.itemFinal[i], checked: mineC.itemIds.includes(it.id),
+      others: Object.entries(s.claims).filter(([p, c]) => p !== o.pid && c.itemIds.includes(it.id)).map(([, c]) => c.name) })), post);
+  };
+  actions.syncBack = () => {
+    const s = hostSess, t = trip(), e = draft; if (!s) return;
+    const go2 = () => {
+      const idByPid = {};
+      Object.entries(s.claims).forEach(([pid, c]) => { const m = c.isHost ? t.members.find((x) => x.id === meIdOf(t)) || ensureMember(t, c.name) : ensureMember(t, c.name); idByPid[pid] = m.id; });
+      e.participants = Object.values(idByPid);
+      const payer = t.members.find((m) => m.name === s.bill.payerName) || ensureMember(t, s.bill.payerName);
+      e.payerId = payer.id; if (!e.participants.includes(payer.id)) e.participants.push(payer.id);
+      e.mode = s.bill.mode;
+      if (e.mode === 'items') e.items.forEach((it) => { it.shares = Object.keys(s.claims).filter((pid) => s.claims[pid].itemIds.includes(it.id)).map((pid) => idByPid[pid]); });
+      persistDraft(); toast('已同步到账单'); back();
+    };
+    const missing = s.bill.headcount - doneCount(s);
+    if (missing > 0) confirmBox(`还有 ${missing} 人没完成，先同步现在的结果？`, go2, '同步'); else go2();
+  };
+
+  // ---------- friend (join) screen ----------
+  const J = { code: null, base: null, sess: null, me: null, picks: null, editing: true, err: null, busy: false };
+  function initJoin(code) {
+    J.code = code.toUpperCase(); J.base = serverBase();
+    J.me = lsGet('sb.join.' + J.code, null) || { pid: 'p' + uid(), secret: uid() + uid() + uid(), name: lsGet('sb.myname', '') || db.settings.myName || '' };
+    subscribe(J.base, J.code, (d) => {
+      J.sess = d; J.err = null;
+      const mine = d.claims[J.me.pid];
+      if (J.picks === null) { J.picks = new Set(mine ? mine.itemIds : []); J.editing = !(mine && mine.done); }
+      if (view.name === 'join') { const y = scrollY, a = document.activeElement && document.activeElement.id; app.innerHTML = renderJoin(); scrollTo(0, y); if (a && $('#' + a)) { const el = $('#' + a); el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
+    });
+    apiCall(J.base, 'GET', '/api/s/' + J.code).catch((e) => { J.err = e.message; render(); });
+  }
+  function renderJoin() {
+    const s = J.sess;
+    let h = '<header class="top"><h1>🧾 一起分账</h1></header>';
+    if (J.err && !s) return h + `<div class="warn">${esc(J.err)}</div>`;
+    if (!s) return h + '<div class="card mute">加载中…</div>';
+    const b = s.bill, done = doneCount(s), mine = s.claims[J.me.pid];
+    // preview my share with my current (unsaved) picks
+    const preview = JSON.parse(JSON.stringify(s));
+    preview.claims[J.me.pid] = { name: J.me.name || '我', itemIds: [...J.picks], done: true };
+    const r = sessCompute(preview), my = r.shares[J.me.pid] || 0;
+    const isPayer = J.me.name && J.me.name === b.payerName;
+    h += `<div class="card"><b style="font-size:17px">${esc(b.title)}</b><div class="mute">${esc(b.payerName)} 付款 · 实付 ${Fc(r.total, s)}${b.mode === 'even' ? ' · ' + b.headcount + ' 人平分' : ''}</div>
+      <div class="row nw" style="margin-top:8px"><span class="grow mute">已完成 ${done} / ${b.headcount}</span></div><div class="progress"><div style="width:${Math.min(100, (done / b.headcount) * 100)}%"></div></div>
+      ${b.thumb ? `<details><summary class="mute">看小票照片</summary><img class="thumb" src="${b.thumb}" alt="小票"></details>` : ''}</div>`;
+    if (s.locked && !mine) return h + '<div class="warn">付款人已经锁定了这张账单。</div>';
+    if (!J.editing && mine) {
+      h += `<div class="card" style="text-align:center"><div class="mute">${s.locked ? '最终金额' : '你已提交 ✅'}</div>
+        ${isPayer ? `<div class="big">你是付款人</div><div class="mute">等大家转给你，你自己的部分是 ${Fc(r.shares[J.me.pid] || 0, s)}</div>` : `<div class="mute" style="margin-top:6px">你需要转给 <b>${esc(b.payerName)}</b></div><div class="big money" style="font-size:36px">${Fc(r.shares[J.me.pid] || 0, s)}</div>`}
+        ${b.payInfo && !isPayer ? `<div class="ok" style="margin-top:10px;word-break:break-all">收款方式：${esc(b.payInfo)}</div>` : ''}
+        ${!s.locked && done < b.headcount ? '<div class="mute" style="margin-top:8px">其他人还在选，金额可能会小幅变化（比如有菜还没人认领）</div>' : ''}
+        ${r.unclaimed.length ? `<div class="warn">还没人选：${r.unclaimed.map(esc).join('、')}${r.pending ? '。如果最后没人认领，会由大家平摊，你的金额会相应增加' : '，已由大家平摊'}</div>` : ''}
+        ${s.locked ? '' : '<button style="margin-top:12px" data-act="jEdit">修改我的选择</button>'}</div>`;
+      return h + whoList(s, r);
+    }
+    h += `<div class="card"><label class="f" style="margin-top:0">你的名字</label><input id="jname" value="${esc(J.me.name)}" placeholder="名字（别和别人重复）" autocomplete="nickname">
+      ${b.payerName && !Object.values(s.claims).some((c) => c.name === b.payerName) && J.me.name !== b.payerName ? `<div class="chips" style="margin-top:6px"><span class="chip" data-act="jIsPayer">我就是 ${esc(b.payerName)}</span></div>` : ''}</div>`;
+    if (b.mode === 'items') {
+      h += `<div class="card"><h3>勾选你吃了的（和别人分的也勾上）</h3>${b.items.map((it, i) => {
+        const others = Object.entries(s.claims).filter(([p, c]) => p !== J.me.pid && c.itemIds.includes(it.id)).map(([, c]) => c.name);
+        return `<label class="listrow" style="cursor:pointer"><input type="checkbox" data-jitem="${esc(it.id)}" style="width:22px;height:22px;flex:none" ${J.picks.has(it.id) ? 'checked' : ''}><div class="grow"><b>${esc(it.name || '未命名')}</b>${others.length ? `<div class="mute">${esc(others.join('、'))} 也选了</div>` : ''}</div><span class="money">${Fc(r.itemFinal[i] || 0, s)}</span></label>`;
+      }).join('')}</div>`;
+    }
+    h += `<div class="card"><div class="row nw"><span class="grow">${b.mode === 'even' ? '每人' : '按现在的选择，你需要付'}</span><b class="money big">${Fc(my, s)}</b></div>
+      ${b.mode === 'items' && r.total !== r.itemSum ? '<div class="mute">已经按比例算进税 / 服务费 / 小费</div>' : ''}
+      ${r.pending ? `<div class="mute">只算你选的部分。还没人选的 ${Fc(r.pending, s)} 最后会由大家平摊。</div>` : ''}
+      ${J.err ? `<div class="warn">${esc(J.err)}</div>` : ''}
+      <button class="pri" style="width:100%;margin-top:10px" data-act="jDone" ${J.busy ? 'disabled' : ''}>${b.mode === 'even' ? '确认加入' : '选好了'}</button></div>`;
+    return h + whoList(s, r);
+  }
+  function whoList(s, r) {
+    const cl = Object.entries(s.claims);
+    return `<div class="card"><h3>大家</h3>${cl.map(([p, c]) => `<div class="row nw item"><span class="grow">${c.done ? '✅' : '⏳'} ${esc(c.name)}${p === J.me.pid ? '（你）' : ''}</span><span class="money mute">${Fc(r.shares[p] || 0, s)}</span></div>`).join('')}${s.bill.headcount > cl.length ? `<div class="mute item">还差 ${s.bill.headcount - cl.length} 人</div>` : ''}</div>`;
+  }
+  let jSaveT = null;
+  function jSave(done) {
+    if (!J.me.name.trim()) { if (done) { J.err = '先填你的名字'; render(); } return Promise.resolve(); }
+    lsSet('sb.join.' + J.code, J.me); lsSet('sb.myname', J.me.name);
+    J.busy = !!done;
+    return apiCall(J.base, 'POST', '/api/s/' + J.code + '/claim', { pid: J.me.pid, secret: J.me.secret, name: J.me.name.trim(), itemIds: [...J.picks], done: !!done })
+      .then((d) => { J.sess = d; J.err = null; J.busy = false; if (done) J.editing = false; render(); })
+      .catch((err) => { J.err = err.message; J.busy = false; render(); });
+  }
+  actions.jDone = () => {
+    const b = J.sess.bill;
+    if (b.mode === 'items' && !J.picks.size) return confirmBox('一个都没选？', () => jSave(true), '确定');
+    jSave(true);
+  };
+  actions.jEdit = () => { J.editing = true; render(); };
+  actions.jIsPayer = () => { J.me.name = J.sess.bill.payerName; render(); };
+  app.addEventListener('change', (ev) => {
+    const id = ev.target.dataset && ev.target.dataset.jitem; if (!id) return;
+    if (ev.target.checked) J.picks.add(id); else J.picks.delete(id);
+    render(); clearTimeout(jSaveT); jSaveT = setTimeout(() => jSave(false), 600); // autosave picks (not marked done)
+  });
+  app.addEventListener('input', (ev) => { if (ev.target.id === 'jname') { J.me.name = ev.target.value; clearTimeout(jSaveT); } });
+  // join links: https://server/j/CODE (or #join-CODE)
+  const jm = location.pathname.match(/\/j\/([A-Za-z0-9]{4,10})/) || location.hash.match(/^#join-([A-Za-z0-9]{4,10})/);
+  if (jm) { view = { name: 'join' }; initJoin(jm[1]); }
+  render();
+  window.__splitbill = { db: () => db, actions };
+})();
+</script>
+</body></html>
